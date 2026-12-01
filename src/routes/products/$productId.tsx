@@ -54,7 +54,14 @@ function ProductDetailsPage() {
         }
         const existing = products.find((entry) => entry.id === productId);
         setLiveProduct(
-          existing ? { ...existing, ...record, image: record.image || existing.image } : record,
+          existing
+            ? {
+                ...existing,
+                ...record,
+                image: record.image || existing.image,
+                gallery: record.gallery?.length ? record.gallery : existing.gallery,
+              }
+            : record,
         );
       })
       .catch(() => setLiveProduct(products.find((entry) => entry.id === productId)));

@@ -34,8 +34,9 @@ export const shoppingCategories = [
     id: "breakers",
     label: "Breakers",
     href: "/breakers",
-    description: "Shop circuit protection components for safer solar and electrical installations.",
-    productCategoryIds: ["ac-protection", "dc-protection"],
+    description:
+      "Explore circuit protection, switching and electrical accessories for solar installations.",
+    productCategoryIds: ["ac-protection", "dc-protection", "accessories"],
     brands: ["CHINT", "MORA"],
   },
 ] as const;
@@ -49,10 +50,9 @@ export function getShoppingCategoryProducts(
   const category = shoppingCategories.find((entry) => entry.id === categoryId);
   if (!category) return [];
 
-  return productList.filter((product) => {
-    if (!category.productCategoryIds.some((id) => id === product.categoryId)) return false;
-    return categoryId !== "breakers" || /\b(?:circuit )?breakers?\b/i.test(product.name);
-  });
+  return productList.filter((product) =>
+    category.productCategoryIds.some((id) => id === product.categoryId),
+  );
 }
 
 export type HeaderProductCategory = {

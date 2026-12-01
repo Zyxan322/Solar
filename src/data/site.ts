@@ -20,20 +20,20 @@ import acBreaker63FourPole from "@/assets/chint/WhatsApp Image 2026-11-04 at 9.2
 import chintNxb63TwoPole from "@/assets/chint/WhatsApp Image 2026-11-04 at 9.26.21 AM.jpeg";
 import chintNxb63TwoPoleAlt from "@/assets/chint/WhatsApp Image 2026-11-04 at 9.26.22 AM.jpeg";
 import chintNxb63TwoPoleDetail from "@/assets/chint/WhatsApp Image 2026-11-04 at 9.26.26 AM.jpeg";
-import moraAesC63Breakers from "@/assets/mora circuit/WhatsApp Image 2026-11-04 at 9.26.33 AM.jpeg";
-import moraAesC63BreakersAlt from "@/assets/mora circuit/WhatsApp Image 2026-11-04 at 9.26.42 AM.jpeg";
-import moraSurgeProtection from "@/assets/mora circuit/WhatsApp Image 2026-11-04 at 9.26.32 AM.jpeg";
+import moraAesC63Breakers from "@/assets/mora/WhatsApp Image 2026-11-04 at 9.26.33 AM.jpeg";
+import moraAesC63BreakersAlt from "@/assets/mora/WhatsApp Image 2026-11-04 at 9.26.42 AM.jpeg";
+import moraSurgeProtection from "@/assets/mora/WhatsApp Image 2026-11-04 at 9.26.32 AM.jpeg";
 import aboutImage from "@/assets/about.jpg";
 
-const moraProductAssets = import.meta.glob("/src/assets/mora circuit/*.png", {
+const moraProductAssets = import.meta.glob("/src/assets/mora/*.png", {
   eager: true,
   import: "default",
 }) as Record<string, string>;
 
 function getMoraProductAsset(fileName: string) {
-  const asset = moraProductAssets[`/src/assets/mora circuit/${fileName}`];
+  const asset = moraProductAssets[`/src/assets/mora/${fileName}`];
   if (!asset) {
-    throw new Error(`Missing MORA product image "${fileName}".`);
+    throw new Error(`Missing MORA product image "${fileName}" in src/assets/mora.`);
   }
   return String(asset);
 }

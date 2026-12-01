@@ -55,12 +55,32 @@ function ProductTile({
         to="/products/$productId"
         params={{ productId: product.id }}
         aria-label={`View details for ${product.name}`}
-        className="relative block aspect-[4/3] overflow-hidden border-b border-border/60 bg-slate-50 p-4 sm:p-5"
+        className="relative flex aspect-[4/3] flex-col overflow-hidden border-b border-border/60 bg-slate-50"
       >
-        <ProductImage
-          product={{ ...product, image: getProductPageImage(product.id, product.image) }}
-          className="transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-        />
+        <div className="min-h-0 flex-1 p-4 sm:p-5">
+          <ProductImage
+            product={{ ...product, image: getProductPageImage(product.id, product.image) }}
+            className="transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+          />
+        </div>
+        {product.gallery?.length ? (
+          <div
+            role="group"
+            aria-label={`${product.name} additional product images`}
+            className="flex h-14 shrink-0 items-center justify-center gap-2 border-t border-border/60 bg-white px-2 py-1.5"
+          >
+            {product.gallery.map((image, index) => (
+              <img
+                key={image}
+                src={image}
+                alt={`${product.name} product view ${index + 2}`}
+                loading="lazy"
+                decoding="async"
+                className="h-full w-12 rounded-md border border-slate-200 bg-slate-50 object-contain"
+              />
+            ))}
+          </div>
+        ) : null}
         <span className="absolute left-3 top-3 rounded-full border border-slate-200 bg-white/95 px-2.5 py-1 text-[10px] font-semibold text-slate-600 shadow-sm">
           {categoryLabel}
         </span>
@@ -294,6 +314,7 @@ export function ProductsPageContent({
                   ...record,
                   image: record.image || existing.image,
                   alt: record.alt || existing.alt,
+                  gallery: record.gallery?.length ? record.gallery : existing.gallery,
                 }
               : record;
           }),
