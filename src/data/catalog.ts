@@ -175,5 +175,255 @@ export const productRecords: ProductRecord[] = [
       "MORA photovoltaic DC surge protection device. Contact us to confirm current availability and pricing.",
     specs: ["1000V DC", "In: 20kA", "Imax: 40kA", "Up: ≤ 4.0kV"],
   },
+  {
+    id: "mora-smart-10-in-1",
+    name: "MORA Smart WiFi 10-in-1 Protection Switch",
+    categoryId: "ac-protection",
+    brandId: "mora",
+    model: "10-in-1 WiFi",
+    summary:
+      "Smart protection switch with app control, timer and unit-lock features. Contact us to confirm current availability and pricing.",
+    specs: ["63A", "WiFi app control", "Overload, overvoltage and earth-leakage protection"],
+  },
+  {
+    id: "mora-ats-100a",
+    name: "MORA AES-988 100A 4-Pole Automatic Transfer Switch",
+    categoryId: "ac-protection",
+    brandId: "mora",
+    model: "AES-988-100/4P",
+    summary:
+      "Four-pole automatic transfer switch for three-phase power changeover. Contact us to confirm current availability and pricing.",
+    specs: ["100A", "4-pole", "Automatic transfer"],
+  },
+  {
+    id: "mora-125a-changeover",
+    name: "MORA 125A Breaker-Type Changeover Switch",
+    categoryId: "ac-protection",
+    brandId: "mora",
+    model: "125A",
+    summary:
+      "Manual changeover switch for transferring a load between power sources. Contact us to confirm current availability and pricing.",
+    specs: ["125A", "Manual changeover"],
+  },
+  {
+    id: "mora-ats-160a",
+    name: "MORA 160A Automatic Transfer Switch",
+    categoryId: "ac-protection",
+    brandId: "mora",
+    model: "160A",
+    summary:
+      "High-capacity automatic transfer switch for power-source changeover. Contact us to confirm the exact configuration, availability and pricing.",
+    specs: ["160A", "Automatic transfer"],
+  },
+  {
+    id: "mora-ac-spd-2-pole",
+    name: "MORA 2-Pole AC Surge Protection Device",
+    categoryId: "ac-protection",
+    brandId: "mora",
+    model: "AES-2040",
+    summary:
+      "Two-pole AC surge protection device for electrical installations. Contact us to confirm current availability and pricing.",
+    specs: ["2-pole", "385V AC", "40kA"],
+  },
+  {
+    id: "mora-22mm-led-indicator",
+    name: "MORA 22mm LED Panel Indicator",
+    categoryId: "accessories",
+    brandId: "mora",
+    model: "22mm",
+    summary:
+      "Panel-mount LED indicator lamps for electrical control panels. Contact us to confirm available colours, stock and pricing.",
+    specs: ["22mm panel-mount format", "Multiple indicator colours"],
+  },
+  {
+    id: "mora-ac-spd-4-pole",
+    name: "MORA 4-Pole AC Surge Protection Device",
+    categoryId: "ac-protection",
+    brandId: "mora",
+    model: "AES-2040",
+    summary:
+      "Four-pole AC surge protection device for three-phase electrical installations. Contact us to confirm current availability and pricing.",
+    specs: ["4-pole", "385V AC"],
+  },
+  {
+    id: "mora-63a-elcb-2-pole",
+    name: "MORA 63A 2-Pole ELCB",
+    categoryId: "ac-protection",
+    brandId: "mora",
+    model: "63A 2P",
+    summary:
+      "Two-pole earth-leakage circuit breaker for residual-current protection. Contact us to confirm current availability and pricing.",
+    specs: ["63A", "2-pole", "Earth-leakage protection"],
+  },
+  {
+    id: "mora-aes-988-63a-changeover",
+    name: "MORA AES-988 63A 2-Pole Changeover Breaker",
+    categoryId: "ac-protection",
+    brandId: "mora",
+    model: "AES-988-63/2P",
+    summary:
+      "Two-pole AC changeover breaker for switching between power sources. Contact us to confirm current availability and pricing.",
+    specs: ["63A", "2-pole", "AC changeover"],
+  },
+  {
+    id: "mora-aes-dc-c63-breaker",
+    name: "MORA AES-DC C63 DC Circuit Breaker",
+    categoryId: "dc-protection",
+    brandId: "mora",
+    model: "AES-DC C63",
+    summary:
+      "DC circuit breaker for solar and battery installations. Contact us to confirm the exact voltage, availability and pricing.",
+    specs: ["63A", "DC circuit protection"],
+  },
+  {
+    id: "mora-afs-125-dc-c125-breaker",
+    name: "MORA AFS-125-DC C125 DC Circuit Breaker",
+    categoryId: "dc-protection",
+    brandId: "mora",
+    model: "AFS-125-DC C125",
+    summary:
+      "High-current DC circuit breaker for solar and battery applications. Contact us to confirm the exact voltage, availability and pricing.",
+    specs: ["125A", "DC circuit protection"],
+  },
+  {
+    id: "mora-current-voltage-display",
+    name: "MORA Real-Time Current and Voltage Display",
+    categoryId: "accessories",
+    brandId: "mora",
+    model: "Current and Voltage Display",
+    summary:
+      "Digital panel meter for monitoring current and voltage. Contact us to confirm measurement range, availability and pricing.",
+    specs: ["Real-time current display", "Real-time voltage display"],
+  },
+  {
+    id: "mora-digital-time-switch",
+    name: "MORA Digital Time Switch",
+    categoryId: "accessories",
+    brandId: "mora",
+    model: "Digital Time Switch",
+    summary:
+      "Programmable digital timer switch for scheduled control of electrical loads. Contact us to confirm availability and pricing.",
+    specs: ["Digital timer", "DIN-rail format"],
+  },
+  {
+    id: "mora-fire-extinguisher-ball",
+    name: "MORA Fire Extinguisher Ball",
+    categoryId: "accessories",
+    brandId: "mora",
+    model: "Fire Extinguisher Ball",
+    summary:
+      "Fire-suppression ball for fire-safety applications. Contact us to confirm availability and pricing.",
+    specs: ["Fire-suppression product"],
+  },
+  {
+    id: "mora-fire-extinguisher-device",
+    name: "MORA Heat Aerosol Fire Extinguishing Device",
+    categoryId: "accessories",
+    brandId: "mora",
+    model: "QRR0.01G",
+    summary:
+      "Automatic heat-aerosol fire-suppression device for electrical enclosures. Contact us to confirm availability and pricing.",
+    specs: ["Model QRR0.01G", "Automatic aerosol fire suppression"],
+  },
+  {
+    id: "mora-grand-aes-968-meter",
+    name: "MORA Grand AES-968 Digital Meter",
+    categoryId: "accessories",
+    brandId: "mora",
+    model: "AES-968",
+    summary:
+      "Digital panel meter for monitoring electrical system readings. Contact us to confirm the exact functions, availability and pricing.",
+    specs: ["Digital display", "Panel-mount format"],
+  },
+  {
+    id: "mora-4-pole-mccb",
+    name: "MORA 4-Pole Molded Case Circuit Breaker",
+    categoryId: "ac-protection",
+    brandId: "mora",
+    model: "MCCB 4P",
+    summary:
+      "Four-pole molded case circuit breaker for three-phase distribution. Contact us to confirm the current rating, availability and pricing.",
+    specs: ["4-pole", "Molded case circuit breaker"],
+  },
+  {
+    id: "mora-988-103b-100a-mccb",
+    name: "MORA 988-103B 100A 3-Pole MCCB",
+    categoryId: "ac-protection",
+    brandId: "mora",
+    model: "988-103B",
+    summary:
+      "Three-pole molded case circuit breaker for AC distribution. Contact us to confirm current availability and pricing.",
+    specs: ["100A", "3-pole", "AC molded case circuit breaker"],
+  },
+  {
+    id: "mora-aes125n-dc-mccb",
+    name: "MORA AES125N 2-Pole DC MCCB",
+    categoryId: "dc-protection",
+    brandId: "mora",
+    model: "AES125N",
+    summary:
+      "Two-pole molded case DC breaker for solar panels and battery systems. Contact us to confirm current availability and pricing.",
+    specs: ["2-pole", "DC molded case circuit breaker"],
+  },
+  {
+    id: "mora-ats",
+    name: "MORA Automatic Transfer Switch",
+    categoryId: "ac-protection",
+    brandId: "mora",
+    model: "MORA ATS",
+    summary:
+      "Automatic transfer switch for changing between power sources. Contact us to confirm its current rating, availability and pricing.",
+    specs: ["Automatic transfer", "Power-source changeover"],
+  },
+  {
+    id: "mora-changeover-relay-120a",
+    name: "MORA 120A Changeover Power Relay",
+    categoryId: "ac-protection",
+    brandId: "mora",
+    model: "120A",
+    summary:
+      "Single-phase power changeover relay with copper contacts. Contact us to confirm current availability and pricing.",
+    specs: ["120A", "220V single-phase", "Copper contacts"],
+  },
+  {
+    id: "mora-sub-meter-4-pole",
+    name: "MORA 4-Pole Digital Sub-Meter",
+    categoryId: "accessories",
+    brandId: "mora",
+    model: "4-pole",
+    summary:
+      "DIN-rail digital energy sub-meter for three-phase installations. Contact us to confirm availability and pricing.",
+    specs: ["4-pole", "Three-phase energy metering", "DIN-rail format"],
+  },
+  {
+    id: "mora-mini-digital-meter",
+    name: "MORA Mini Digital Voltage and Current Meter",
+    categoryId: "accessories",
+    brandId: "mora",
+    model: "Mini Digital Meter",
+    summary:
+      "Compact digital meter for displaying electrical voltage and current. Contact us to confirm availability and pricing.",
+    specs: ["Voltage display", "Current display"],
+  },
+  {
+    id: "mora-pg-gland",
+    name: "MORA PG Cable Gland Set",
+    categoryId: "accessories",
+    brandId: "mora",
+    model: "PG",
+    summary:
+      "Cable glands for securing and protecting cable entries. Contact us to confirm available sizes, stock and pricing.",
+    specs: ["Multiple gland sizes"],
+  },
+  {
+    id: "mora-rego-5351390-mccb",
+    name: "MORA REGO 5351390 Molded Case Circuit Breaker",
+    categoryId: "ac-protection",
+    brandId: "mora",
+    model: "5351390",
+    summary:
+      "Molded case circuit breaker for electrical distribution. Contact us to confirm its current rating, availability and pricing.",
+    specs: ["Molded case circuit breaker"],
+  },
   ...importedProductRecords,
 ];

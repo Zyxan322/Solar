@@ -25,6 +25,19 @@ import moraAesC63BreakersAlt from "@/assets/mora circuit/WhatsApp Image 2026-11-
 import moraSurgeProtection from "@/assets/mora circuit/WhatsApp Image 2026-11-04 at 9.26.32 AM.jpeg";
 import aboutImage from "@/assets/about.jpg";
 
+const moraProductAssets = import.meta.glob("/src/assets/mora circuit/*.png", {
+  eager: true,
+  import: "default",
+}) as Record<string, string>;
+
+function getMoraProductAsset(fileName: string) {
+  const asset = moraProductAssets[`/src/assets/mora circuit/${fileName}`];
+  if (!asset) {
+    throw new Error(`Missing MORA product image "${fileName}".`);
+  }
+  return String(asset);
+}
+
 export const company = {
   name: "REINVENT ENERGIES",
   tagline: "Empowering Your Energy Choices",
@@ -260,13 +273,120 @@ const productImages: Record<string, { image: string; alt: string; gallery?: stri
     gallery: [chintNxb63TwoPoleAlt, chintNxb63TwoPoleDetail],
   },
   "mora-aes-c63-breakers": {
-    image: moraAesC63Breakers,
+    image: getMoraProductAsset("MORA AES C63.png"),
     alt: "MORA AES C63 circuit breakers",
-    gallery: [moraAesC63BreakersAlt],
+    gallery: [
+      getMoraProductAsset("AES C63.png"),
+      moraAesC63Breakers,
+      moraAesC63BreakersAlt,
+    ],
   },
   "mora-aes-20dcpv-1000v": {
-    image: moraSurgeProtection,
+    image: getMoraProductAsset("2 POLE DC SPD.png"),
     alt: "MORA AES-20DCPV/1000V photovoltaic DC surge protection device",
+    gallery: [moraSurgeProtection],
+  },
+  "mora-smart-10-in-1": {
+    image: getMoraProductAsset("10 IN 1 WIFI NEW MODEL.png"),
+    alt: "MORA Smart WiFi 10-in-1 protection switch",
+    gallery: [getMoraProductAsset("MORA SMART 10 IN 1WIEL.png")],
+  },
+  "mora-ats-100a": {
+    image: getMoraProductAsset("100a.png"),
+    alt: "MORA AES-988 100A four-pole automatic transfer switch",
+  },
+  "mora-125a-changeover": {
+    image: getMoraProductAsset("125A BREAKER TYPE CHANGE OVER.png"),
+    alt: "MORA 125A breaker-type changeover switch",
+  },
+  "mora-ats-160a": {
+    image: getMoraProductAsset("160A.png"),
+    alt: "MORA 160A automatic transfer switch",
+  },
+  "mora-ac-spd-2-pole": {
+    image: getMoraProductAsset("2 POLE AC SPD.png"),
+    alt: "MORA two-pole AC surge protection device",
+  },
+  "mora-22mm-led-indicator": {
+    image: getMoraProductAsset("22mm LED INDICATOR.png"),
+    alt: "MORA 22mm LED panel indicator lamps",
+  },
+  "mora-ac-spd-4-pole": {
+    image: getMoraProductAsset("4 POLE.png"),
+    alt: "MORA four-pole AC surge protection device",
+    gallery: [getMoraProductAsset("AC SPD.png")],
+  },
+  "mora-63a-elcb-2-pole": {
+    image: getMoraProductAsset("63 AMPERE ELCB 2 POLE.png"),
+    alt: "MORA 63A two-pole earth-leakage circuit breaker",
+  },
+  "mora-aes-988-63a-changeover": {
+    image: getMoraProductAsset("AES-988 63A.png"),
+    alt: "MORA AES-988 63A two-pole changeover breaker",
+  },
+  "mora-aes-dc-c63-breaker": {
+    image: getMoraProductAsset("AES-DC C63.png"),
+    alt: "MORA AES-DC C63 DC circuit breaker",
+  },
+  "mora-afs-125-dc-c125-breaker": {
+    image: getMoraProductAsset("AFS-125-DC C125.png"),
+    alt: "MORA AFS-125-DC C125 DC circuit breaker",
+  },
+  "mora-current-voltage-display": {
+    image: getMoraProductAsset("CURRENT AND VOLTAGE REAL-TIMEDISPLAY.png"),
+    alt: "MORA real-time current and voltage display",
+  },
+  "mora-digital-time-switch": {
+    image: getMoraProductAsset("Digital Time Switch MOD.png"),
+    alt: "MORA digital time switch",
+  },
+  "mora-fire-extinguisher-ball": {
+    image: getMoraProductAsset("Fire Extinguisher Ball.png"),
+    alt: "MORA fire extinguisher ball",
+  },
+  "mora-fire-extinguisher-device": {
+    image: getMoraProductAsset("Fire Extinguisher Device.png"),
+    alt: "MORA automatic heat-aerosol fire extinguishing device",
+  },
+  "mora-grand-aes-968-meter": {
+    image: getMoraProductAsset("Grand AES-968.png"),
+    alt: "MORA Grand AES-968 digital meter",
+  },
+  "mora-4-pole-mccb": {
+    image: getMoraProductAsset("MCCB MOLDED CASE CIRCUIT BREAKER 4 POLE.png"),
+    alt: "MORA four-pole molded case circuit breaker",
+  },
+  "mora-988-103b-100a-mccb": {
+    image: getMoraProductAsset("MCCB MOLDED CASE CIRCUIT BREAKER.png"),
+    alt: "MORA 988-103B 100A three-pole molded case circuit breaker",
+  },
+  "mora-aes125n-dc-mccb": {
+    image: getMoraProductAsset("Molded Case Circuit Breaker.png"),
+    alt: "MORA AES125N two-pole DC molded case circuit breaker",
+  },
+  "mora-ats": {
+    image: getMoraProductAsset("MORA ATS.png"),
+    alt: "MORA automatic transfer switch",
+  },
+  "mora-changeover-relay-120a": {
+    image: getMoraProductAsset("MORA CHANGE OVER RELAY 120A.png"),
+    alt: "MORA 120A changeover power relay",
+  },
+  "mora-sub-meter-4-pole": {
+    image: getMoraProductAsset("MORA SUB METER 4 POLE.png"),
+    alt: "MORA four-pole digital sub-meter",
+  },
+  "mora-mini-digital-meter": {
+    image: getMoraProductAsset("MORAMini Digital Meter Voltage & Current.png"),
+    alt: "MORA mini digital voltage and current meter",
+  },
+  "mora-pg-gland": {
+    image: getMoraProductAsset("PG GLAND.png"),
+    alt: "MORA PG cable glands",
+  },
+  "mora-rego-5351390-mccb": {
+    image: getMoraProductAsset("REGO NO 5351390 MOULDED CASE CIRCUIT BREAKER.png"),
+    alt: "MORA REGO 5351390 molded case circuit breaker",
   },
 };
 

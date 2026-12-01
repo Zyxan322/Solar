@@ -39,6 +39,7 @@ export type AdminProduct = {
 };
 
 type Store = {
+  moraCatalogVersion: number;
   products: AdminProduct[];
   brands: {
     id: string;
@@ -72,6 +73,7 @@ type Store = {
 const DATA_DIR = join(process.cwd(), ".data");
 const STORE_FILE = join(DATA_DIR, "reinvent-admin.json");
 const CLOUD_STORE_PATH = "reinvent-admin/store.json";
+const MORA_CATALOG_VERSION = 1;
 
 function slugify(value: string) {
   return value
@@ -113,6 +115,7 @@ function seedProduct(product: (typeof productRecords)[number], index: number): A
 function seedStore(): Store {
   mkdirSync(DATA_DIR, { recursive: true });
   const store: Store = {
+    moraCatalogVersion: MORA_CATALOG_VERSION,
     products: productRecords.map(seedProduct),
     brands: brands.map((brand) => ({ ...brand, status: "active" as const })),
     categories: productCategories.map((category) => ({
@@ -177,10 +180,23 @@ function normalizeStore(store: Partial<Store>): Store {
         "Professional solar panel installation, inverter solutions and energy consultation in Pakistan.",
     },
   };
+  const existingProducts = store.products ?? defaults.products;
+  const products =
+    (store.moraCatalogVersion ?? 0) < MORA_CATALOG_VERSION
+      ? [
+          ...existingProducts,
+          ...defaults.products.filter(
+            (product) =>
+              product.brandId === "mora" &&
+              !existingProducts.some((existing) => existing.id === product.id),
+          ),
+        ]
+      : existingProducts;
   return {
     ...defaults,
     ...store,
-    products: store.products ?? defaults.products,
+    moraCatalogVersion: MORA_CATALOG_VERSION,
+    products,
     brands: store.brands ?? defaults.brands,
     categories: store.categories ?? defaults.categories,
     activity: store.activity ?? defaults.activity,
@@ -194,7 +210,23 @@ export async function readStore(): Promise<Store> {
       const { blobs } = await list({ prefix: CLOUD_STORE_PATH, limit: 1 });
       if (blobs[0]) {
         const response = await fetch(blobs[0].downloadUrl, { cache: "no-store" });
-        if (response.ok) return normalizeStore((await response.json()) as Partial<Store>);
+        if (response.ok) {
+          const stored = (await response.json()) as Partial<Store>;
+          const normalized = normalizeStore(stored);
+          if ((stored.moraCatalogVersion ?? 0) < MORA_CATALOG_VERSION) {
+            try {
+              await put(CLOUD_STORE_PATH, JSON.stringify(normalized), {
+                access: "public",
+                addRandomSuffix: false,
+                allowOverwrite: true,
+                contentType: "application/json",
+              });
+            } catch (error) {
+              console.error("Unable to persist the MORA catalog migration.", error);
+            }
+          }
+          return normalized;
+        }
       }
     } catch (error) {
       console.error("Unable to read admin store from Vercel Blob.", error);
@@ -202,7 +234,16 @@ export async function readStore(): Promise<Store> {
   }
 
   try {
-    return normalizeStore(JSON.parse(readFileSync(STORE_FILE, "utf8")) as Partial<Store>);
+    const stored = JSON.parse(readFileSync(STORE_FILE, "utf8")) as Partial<Store>;
+    const normalized = normalizeStore(stored);
+    if ((stored.moraCatalogVersion ?? 0) < MORA_CATALOG_VERSION) {
+      try {
+        writeFileSync(STORE_FILE, JSON.stringify(normalized, null, 2), "utf8");
+      } catch (error) {
+        console.error("Unable to persist the MORA catalog migration.", error);
+      }
+    }
+    return normalized;
   } catch {
     return seedStore();
   }
