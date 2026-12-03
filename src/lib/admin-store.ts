@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { list, put } from "@vercel/blob";
+import { neon } from "@neondatabase/serverless";
 import { productRecords, brands, productCategories } from "@/data/catalog";
 
 export type AdminProduct = {
@@ -72,7 +72,35 @@ type Store = {
 
 const DATA_DIR = join(process.cwd(), ".data");
 const STORE_FILE = join(DATA_DIR, "reinvent-admin.json");
-const CLOUD_STORE_PATH = "reinvent-admin/store.json";
+const DB_KEY = "reinvent-admin";
+
+const sql = process.env["DATABASE_URL"] ? neon(process.env["DATABASE_URL"]) : null;
+let tableReady: Promise<unknown> | null = null;
+
+function ensureTable() {
+  if (!sql) return Promise.resolve();
+  tableReady ??= sql`CREATE TABLE IF NOT EXISTS app_store (
+    key TEXT PRIMARY KEY,
+    value JSONB NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`;
+  return tableReady;
+}
+
+async function dbRead(): Promise<Partial<Store> | null> {
+  if (!sql) return null;
+  await ensureTable();
+  const rows = await sql`SELECT value FROM app_store WHERE key = ${DB_KEY}`;
+  return rows[0] ? (rows[0]["value"] as Partial<Store>) : null;
+}
+
+async function dbWrite(store: Store) {
+  if (!sql) return;
+  await ensureTable();
+  await sql`INSERT INTO app_store (key, value, updated_at)
+    VALUES (${DB_KEY}, ${JSON.stringify(store)}::jsonb, now())
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
+}
 const MORA_CATALOG_VERSION = 1;
 
 function slugify(value: string) {
@@ -205,61 +233,35 @@ function normalizeStore(store: Partial<Store>): Store {
 }
 
 export async function readStore(): Promise<Store> {
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
+  if (sql) {
     try {
-      const { blobs } = await list({ prefix: CLOUD_STORE_PATH, limit: 1 });
-      if (blobs[0]) {
-        const response = await fetch(blobs[0].downloadUrl, { cache: "no-store" });
-        if (response.ok) {
-          const stored = (await response.json()) as Partial<Store>;
-          const normalized = normalizeStore(stored);
-          if ((stored.moraCatalogVersion ?? 0) < MORA_CATALOG_VERSION) {
-            try {
-              await put(CLOUD_STORE_PATH, JSON.stringify(normalized), {
-                access: "public",
-                addRandomSuffix: false,
-                allowOverwrite: true,
-                contentType: "application/json",
-              });
-            } catch (error) {
-              console.error("Unable to persist the MORA catalog migration.", error);
-            }
-          }
-          return normalized;
-        }
-      }
+      const stored = await dbRead();
+      if (stored) return normalizeStore(stored);
+      // First run: save the default data into Neon
+      const seeded = normalizeStore({});
+      await dbWrite(seeded);
+      return seeded;
     } catch (error) {
-      console.error("Unable to read admin store from Vercel Blob.", error);
+      console.error("Unable to read admin store from Neon.", error);
+      return normalizeStore({});
     }
   }
 
+  // Local development (no DATABASE_URL): use the .data JSON file
   try {
-    const stored = JSON.parse(readFileSync(STORE_FILE, "utf8")) as Partial<Store>;
-    const normalized = normalizeStore(stored);
-    if ((stored.moraCatalogVersion ?? 0) < MORA_CATALOG_VERSION) {
-      try {
-        writeFileSync(STORE_FILE, JSON.stringify(normalized, null, 2), "utf8");
-      } catch (error) {
-        console.error("Unable to persist the MORA catalog migration.", error);
-      }
-    }
-    return normalized;
+    return normalizeStore(JSON.parse(readFileSync(STORE_FILE, "utf8")) as Partial<Store>);
   } catch {
     return seedStore();
   }
 }
 
 export async function writeStore(store: Store) {
+  if (sql) {
+    await dbWrite(store);
+    return;
+  }
   mkdirSync(dirname(STORE_FILE), { recursive: true });
   writeFileSync(STORE_FILE, JSON.stringify(store, null, 2), "utf8");
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
-    await put(CLOUD_STORE_PATH, JSON.stringify(store), {
-      access: "public",
-      addRandomSuffix: false,
-      allowOverwrite: true,
-      contentType: "application/json",
-    });
-  }
 }
 
 export async function saveProduct(input: Partial<AdminProduct>, existingId?: string) {

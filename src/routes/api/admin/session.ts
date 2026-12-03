@@ -1,60 +1,73 @@
-import { createFileRoute } from "@tanstack/react-router";
-import {
-  clearLoginFailures,
-  createSession,
-  getLoginRateLimit,
-  getSession,
-  recordLoginFailure,
-  verifyAdminCredentials,
-} from "@/lib/admin-auth";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
-export const Route = createFileRoute("/api/admin/session")({
-  server: {
-    handlers: {
-      GET: async ({ request }) => {
-        const session = getSession(request);
-        return Response.json({ authenticated: Boolean(session), role: session?.role });
-      },
-      POST: async ({ request }) => {
-        const body = (await request.json()) as {
-          identifier?: string;
-          email?: string;
-          password?: string;
-        };
-        const identifier = body.identifier || body.email;
-        if (!identifier || !body.password) {
-          return Response.json(
-            { error: "Username/email and password are required." },
-            { status: 400 },
-          );
-        }
-        const retryAfter = getLoginRateLimit(identifier);
-        if (retryAfter > 0) {
-          return Response.json(
-            { error: "Too many sign-in attempts. Try again later." },
-            { status: 429, headers: { "retry-after": String(retryAfter) } },
-          );
-        }
-        if (!verifyAdminCredentials(identifier, body.password)) {
-          recordLoginFailure(identifier);
-          return Response.json({ error: "Invalid credentials." }, { status: 401 });
-        }
-        clearLoginFailures(identifier);
-        const token = createSession();
-        const secureCookie = new URL(request.url).protocol === "https:" ? "; Secure" : "";
-        return new Response(JSON.stringify({ authenticated: true }), {
-          status: 200,
-          headers: {
-            "content-type": "application/json",
-            "set-cookie": `admin_session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800${secureCookie}`,
-          },
-        });
-      },
-      DELETE: async () =>
-        new Response(null, {
-          status: 204,
-          headers: { "set-cookie": "admin_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0" },
-        }),
-    },
-  },
-});
+const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // matches Max-Age=28800
+const MAX_ATTEMPTS = 5;
+const WINDOW_MS = 15 * 60 * 1000;
+
+const env = (name: string) => (process.env[name] ?? "").trim();
+
+const digest = (v: string) => createHash("sha256").update(v).digest();
+const safeEqual = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
+
+const sign = (payload: string) =>
+  createHmac("sha256", env("ADMIN_SESSION_SECRET")).update(payload).digest("base64url");
+
+export function verifyAdminCredentials(identifier: string, password: string): boolean {
+  const username = env("ADMIN_USERNAME");
+  const email = env("ADMIN_EMAIL");
+  const adminPassword = env("ADMIN_PASSWORD");
+  if (!adminPassword || (!username && !email)) return false; // env not configured
+
+  const id = identifier.trim().toLowerCase();
+  const idOk =
+    (username && id === username.toLowerCase()) || (email && id === email.toLowerCase());
+  return Boolean(idOk) && safeEqual(password, adminPassword);
+}
+
+export function createSession(): string {
+  const payload = `admin.${Date.now() + SESSION_TTL_MS}`;
+  return `${payload}.${sign(payload)}`;
+}
+
+export function getSession(request: Request): { role: "admin" } | null {
+  if (!env("ADMIN_SESSION_SECRET")) return null;
+  const cookie = request.headers.get("cookie") ?? "";
+  const token = cookie
+    .split(";")
+    .map((c) => c.trim())
+    .find((c) => c.startsWith("admin_session="))
+    ?.slice("admin_session=".length);
+  if (!token) return null;
+
+  const [role, expires, sig] = token.split(".");
+  if (!role || !expires || !sig) return null;
+  if (!safeEqual(sig, sign(`${role}.${expires}`))) return null;
+  if (Number(expires) < Date.now()) return null;
+  return { role: "admin" };
+}
+
+// Best-effort rate limiting (per serverless instance only)
+const failures = new Map<string, { count: number; first: number }>();
+
+export function getLoginRateLimit(identifier: string): number {
+  const rec = failures.get(identifier.toLowerCase());
+  if (!rec) return 0;
+  if (Date.now() - rec.first > WINDOW_MS) {
+    failures.delete(identifier.toLowerCase());
+    return 0;
+  }
+  return rec.count >= MAX_ATTEMPTS
+    ? Math.ceil((rec.first + WINDOW_MS - Date.now()) / 1000)
+    : 0;
+}
+
+export function recordLoginFailure(identifier: string) {
+  const key = identifier.toLowerCase();
+  const rec = failures.get(key);
+  if (!rec || Date.now() - rec.first > WINDOW_MS) failures.set(key, { count: 1, first: Date.now() });
+  else rec.count++;
+}
+
+export function clearLoginFailures(identifier: string) {
+  failures.delete(identifier.toLowerCase());
+}
