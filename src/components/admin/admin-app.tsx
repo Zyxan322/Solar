@@ -112,6 +112,8 @@ export function AdminApp() {
   const [active, setActive] = useState("dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [editor, setEditor] = useState<Partial<Product> | null>(null);
+  const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [savingProduct, setSavingProduct] = useState(false);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [brands, setBrands] = useState<CatalogBrand[]>([]);
@@ -126,6 +128,26 @@ export function AdminApp() {
   const [emailCode, setEmailCode] = useState("");
   const [codeSent, setCodeSent] = useState(false);
   const [accountBusy, setAccountBusy] = useState(false);
+
+  const imagePreview = useMemo(
+    () => (selectedImage ? URL.createObjectURL(selectedImage) : null),
+    [selectedImage],
+  );
+
+  useEffect(() => {
+    if (!imagePreview) return;
+    return () => URL.revokeObjectURL(imagePreview);
+  }, [imagePreview]);
+
+  const openProductEditor = (product: Partial<Product>) => {
+    setSelectedImage(null);
+    setEditor(product);
+  };
+
+  const closeProductEditor = () => {
+    setSelectedImage(null);
+    setEditor(null);
+  };
 
   const refreshCatalog = () => {
     fetch("/api/admin/catalog")
@@ -354,26 +376,45 @@ export function AdminApp() {
     event.preventDefault();
     if (!editor) return;
     const existing = Boolean(editor.id);
-    const response = await fetch(
-      existing ? `/api/admin/products/${editor.id}` : "/api/admin/products",
-      {
-        method: existing ? "PUT" : "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(editor),
-      },
-    );
-    if (!response.ok) {
-      toast.error("Unable to save product");
-      return;
+    setSavingProduct(true);
+    try {
+      let productImage = editor.image;
+      if (selectedImage) {
+        const formData = new FormData();
+        formData.set("file", selectedImage);
+        const uploadResponse = await fetch("/api/admin/uploads", {
+          method: "POST",
+          body: formData,
+        });
+        const uploadResult = (await uploadResponse.json()) as { url?: string; error?: string };
+        if (!uploadResponse.ok || !uploadResult.url) {
+          throw new Error(uploadResult.error || "Unable to upload product image");
+        }
+        productImage = uploadResult.url;
+      }
+
+      const response = await fetch(
+        existing ? `/api/admin/products/${editor.id}` : "/api/admin/products",
+        {
+          method: existing ? "PUT" : "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ...editor, image: productImage || "" }),
+        },
+      );
+      if (!response.ok) throw new Error("Unable to save product");
+      const saved = (await response.json()) as Product;
+      setProducts((current) =>
+        existing
+          ? current.map((product) => (product.id === saved.id ? saved : product))
+          : [saved, ...current],
+      );
+      closeProductEditor();
+      toast.success(existing ? "Product updated" : "Product created");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to save product");
+    } finally {
+      setSavingProduct(false);
     }
-    const saved = (await response.json()) as Product;
-    setProducts((current) =>
-      existing
-        ? current.map((product) => (product.id === saved.id ? saved : product))
-        : [saved, ...current],
-    );
-    setEditor(null);
-    toast.success(existing ? "Product updated" : "Product created");
   };
 
   const deleteProduct = async (id: string) => {
@@ -690,7 +731,7 @@ export function AdminApp() {
             </h1>
           </div>
           <button
-            onClick={() => setEditor(emptyProduct)}
+            onClick={() => openProductEditor(emptyProduct)}
             className="ml-auto inline-flex h-10 items-center gap-2 rounded-lg bg-emerald-700 px-3 text-sm font-semibold text-white hover:bg-emerald-800"
           >
             <PackagePlus className="h-4 w-4" />
@@ -735,7 +776,7 @@ export function AdminApp() {
                     {products.slice(0, 6).map((product) => (
                       <button
                         key={product.id}
-                        onClick={() => setEditor(product)}
+                        onClick={() => openProductEditor(product)}
                         className="flex w-full items-center gap-3 py-3 text-left"
                       >
                         <div className="grid h-10 w-10 place-items-center rounded-lg bg-emerald-50 text-xs font-bold text-emerald-800">
@@ -754,7 +795,7 @@ export function AdminApp() {
                   <h2 className="font-semibold">Quick actions</h2>
                   <div className="mt-4 grid gap-2">
                     <button
-                      onClick={() => setEditor(emptyProduct)}
+                      onClick={() => openProductEditor(emptyProduct)}
                       className="flex h-12 items-center gap-3 rounded-xl border px-4 text-sm font-medium hover:border-emerald-300"
                     >
                       <PackagePlus className="h-4 w-4 text-emerald-700" />
@@ -852,7 +893,7 @@ export function AdminApp() {
                         </td>
                         <td className="px-2 py-3">
                           <button
-                            onClick={() => setEditor(product)}
+                            onClick={() => openProductEditor(product)}
                             className="max-w-[260px] truncate font-medium hover:text-emerald-700"
                           >
                             {product.name}
@@ -899,7 +940,7 @@ export function AdminApp() {
                         </td>
                         <td className="px-4 py-3">
                           <button
-                            onClick={() => setEditor(product)}
+                            onClick={() => openProductEditor(product)}
                             className="text-xs font-semibold text-emerald-700"
                           >
                             Edit
@@ -1475,7 +1516,7 @@ export function AdminApp() {
               </div>
               <button
                 type="button"
-                onClick={() => setEditor(null)}
+                onClick={closeProductEditor}
                 className="ml-auto grid h-9 w-9 place-items-center rounded-lg border"
               >
                 <X className="h-4 w-4" />
@@ -1497,12 +1538,19 @@ export function AdminApp() {
                 <label className="text-sm font-medium">
                   Category
                   <select
-                    value={editor.categoryId || "solar-panels"}
+                    required
+                    value={editor.categoryId || ""}
                     onChange={(event) => setEditor({ ...editor, categoryId: event.target.value })}
                     className="mt-2 h-11 w-full rounded-lg border px-3"
                   >
+                    <option value="" disabled>
+                      Select a category
+                    </option>
                     {categories
-                      .filter((category) => category.status === "active")
+                      .filter(
+                        (category) =>
+                          category.status === "active" || category.id === editor.categoryId,
+                      )
                       .map((category) => (
                         <option key={category.id} value={category.id}>
                           {category.label}
@@ -1510,6 +1558,28 @@ export function AdminApp() {
                       ))}
                   </select>
                 </label>
+                <div className="sm:col-span-2">
+                  <label className="text-sm font-medium">
+                    Product image
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/avif"
+                      onChange={(event) => setSelectedImage(event.target.files?.[0] ?? null)}
+                      className="mt-2 block w-full rounded-lg border px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Choose a JPG, PNG, WebP or AVIF image. Selecting a file replaces the current
+                    image.
+                  </p>
+                  {imagePreview || editor.image ? (
+                    <img
+                      src={imagePreview || editor.image}
+                      alt={editor.alt || editor.name || "Product image preview"}
+                      className="mt-3 h-36 w-36 rounded-lg border bg-slate-50 object-contain p-2"
+                    />
+                  ) : null}
+                </div>
                 <label className="text-sm font-medium">
                   Brand
                   <select
@@ -1667,16 +1737,17 @@ export function AdminApp() {
             <div className="sticky bottom-0 flex h-20 items-center justify-end gap-3 border-t bg-white px-5">
               <button
                 type="button"
-                onClick={() => setEditor(null)}
+                onClick={closeProductEditor}
                 className="h-11 rounded-lg border px-4 text-sm font-semibold"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="h-11 rounded-lg bg-emerald-700 px-5 text-sm font-semibold text-white hover:bg-emerald-800"
+                disabled={savingProduct}
+                className="h-11 rounded-lg bg-emerald-700 px-5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Save product
+                {savingProduct ? "Saving..." : "Save product"}
               </button>
             </div>
           </form>

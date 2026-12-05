@@ -32,6 +32,7 @@ import { Route as ApiAdminCatalogRouteImport } from './routes/api/admin/catalog'
 import { Route as ApiAdminPasswordResetRouteImport } from './routes/api/admin/password-reset'
 import { Route as ApiAdminProductsRouteImport } from './routes/api/admin/products'
 import { Route as ApiAdminSessionRouteImport } from './routes/api/admin/session'
+import { Route as ApiAdminUploadsRouteImport } from './routes/api/admin/uploads'
 import { Route as ApiAdminProductsProductIdRouteImport } from './routes/api/admin/products/$productId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -152,6 +153,11 @@ const ApiAdminSessionRoute = ApiAdminSessionRouteImport.update({
   path: '/api/admin/session',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminUploadsRoute = ApiAdminUploadsRouteImport.update({
+  id: '/api/admin/uploads',
+  path: '/api/admin/uploads',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAdminProductsProductIdRoute =
   ApiAdminProductsProductIdRouteImport.update({
     id: '/$productId',
@@ -183,6 +189,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/password-reset': typeof ApiAdminPasswordResetRoute
   '/api/admin/products': typeof ApiAdminProductsRouteWithChildren
   '/api/admin/session': typeof ApiAdminSessionRoute
+  '/api/admin/uploads': typeof ApiAdminUploadsRoute
   '/api/admin/products/$productId': typeof ApiAdminProductsProductIdRoute
 }
 export interface FileRoutesByTo {
@@ -209,6 +216,7 @@ export interface FileRoutesByTo {
   '/api/admin/password-reset': typeof ApiAdminPasswordResetRoute
   '/api/admin/products': typeof ApiAdminProductsRouteWithChildren
   '/api/admin/session': typeof ApiAdminSessionRoute
+  '/api/admin/uploads': typeof ApiAdminUploadsRoute
   '/api/admin/products/$productId': typeof ApiAdminProductsProductIdRoute
 }
 export interface FileRoutesById {
@@ -236,6 +244,7 @@ export interface FileRoutesById {
   '/api/admin/password-reset': typeof ApiAdminPasswordResetRoute
   '/api/admin/products': typeof ApiAdminProductsRouteWithChildren
   '/api/admin/session': typeof ApiAdminSessionRoute
+  '/api/admin/uploads': typeof ApiAdminUploadsRoute
   '/api/admin/products/$productId': typeof ApiAdminProductsProductIdRoute
 }
 export interface FileRouteTypes {
@@ -264,6 +273,7 @@ export interface FileRouteTypes {
     | '/api/admin/password-reset'
     | '/api/admin/products'
     | '/api/admin/session'
+    | '/api/admin/uploads'
     | '/api/admin/products/$productId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -290,6 +300,7 @@ export interface FileRouteTypes {
     | '/api/admin/password-reset'
     | '/api/admin/products'
     | '/api/admin/session'
+    | '/api/admin/uploads'
     | '/api/admin/products/$productId'
   id:
     | '__root__'
@@ -316,6 +327,7 @@ export interface FileRouteTypes {
     | '/api/admin/password-reset'
     | '/api/admin/products'
     | '/api/admin/session'
+    | '/api/admin/uploads'
     | '/api/admin/products/$productId'
   fileRoutesById: FileRoutesById
 }
@@ -342,6 +354,7 @@ export interface RootRouteChildren {
   ApiAdminPasswordResetRoute: typeof ApiAdminPasswordResetRoute
   ApiAdminProductsRoute: typeof ApiAdminProductsRouteWithChildren
   ApiAdminSessionRoute: typeof ApiAdminSessionRoute
+  ApiAdminUploadsRoute: typeof ApiAdminUploadsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -507,6 +520,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminSessionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/uploads': {
+      id: '/api/admin/uploads'
+      path: '/api/admin/uploads'
+      fullPath: '/api/admin/uploads'
+      preLoaderRoute: typeof ApiAdminUploadsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/admin/products/$productId': {
       id: '/api/admin/products/$productId'
       path: '/$productId'
@@ -564,6 +584,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminPasswordResetRoute: ApiAdminPasswordResetRoute,
   ApiAdminProductsRoute: ApiAdminProductsRouteWithChildren,
   ApiAdminSessionRoute: ApiAdminSessionRoute,
+  ApiAdminUploadsRoute: ApiAdminUploadsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
