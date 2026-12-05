@@ -59,7 +59,11 @@ function ProductDetailsPage() {
                 ...existing,
                 ...record,
                 image: record.image || existing.image,
-                gallery: record.gallery?.length ? record.gallery : existing.gallery,
+                ...(record.gallery?.length
+                  ? { gallery: record.gallery }
+                  : existing.gallery
+                    ? { gallery: existing.gallery }
+                    : {}),
               }
             : record,
         );

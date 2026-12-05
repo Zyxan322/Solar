@@ -35,7 +35,7 @@ export const Route = createFileRoute("/api/admin/password-reset")({
             );
           }
           const verification = createEmailVerificationCode(email);
-          if (verification.error)
+          if ("error" in verification)
             return Response.json({ error: verification.error }, { status: 429 });
           try {
             await sendAdminVerificationEmail(email, verification.code, "password reset");
@@ -70,7 +70,7 @@ export const Route = createFileRoute("/api/admin/password-reset")({
           }
           try {
             updateAdminCredentials({ password: body.newPassword });
-            invalidateAdminSessions();
+            await invalidateAdminSessions();
             return Response.json({ reset: true });
           } catch (error) {
             console.error("Unable to reset admin password.", error);

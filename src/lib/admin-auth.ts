@@ -2,6 +2,7 @@ import "dotenv/config";
 import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { neon } from "@neondatabase/serverless";
 
 type AdminAccount = {
   username: string;
@@ -23,10 +24,22 @@ const DATA_DIR = join(process.cwd(), ".data");
 const ACCOUNT_FILE = join(DATA_DIR, "admin-account.json");
 const VERIFICATION_FILE = join(DATA_DIR, "admin-email-verification.json");
 const sessions = new Map<string, { role: string; expires: number }>();
+const sql = process.env["DATABASE_URL"] ? neon(process.env["DATABASE_URL"]) : null;
+let sessionTableReady: Promise<unknown> | null = null;
 const loginAttempts = new Map<
   string,
   { count: number; windowStartedAt: number; blockedUntil: number }
 >();
+
+function ensureSessionTable() {
+  if (!sql) return Promise.resolve();
+  sessionTableReady ??= sql`CREATE TABLE IF NOT EXISTS admin_sessions (
+    token_hash TEXT PRIMARY KEY,
+    role TEXT NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL
+  )`;
+  return sessionTableReady;
+}
 
 function hashPassword(password: string, salt: string) {
   return scryptSync(password, salt, 64).toString("hex");
@@ -43,13 +56,15 @@ function readAdminAccount(): AdminAccount | null {
   try {
     return JSON.parse(readFileSync(ACCOUNT_FILE, "utf8")) as AdminAccount;
   } catch {
-    const initialPassword = process.env.ADMIN_PASSWORD;
+    const initialPassword = process.env["ADMIN_PASSWORD"];
     if (!initialPassword) return null;
     const salt = randomBytes(32).toString("hex");
     const account: AdminAccount = {
-      username: process.env.ADMIN_USERNAME || "admin",
+      username: process.env["ADMIN_USERNAME"] || "admin",
       email:
-        process.env.ADMIN_RECOVERY_EMAIL || process.env.ADMIN_EMAIL || "aaqib.mehmood@gmail.com",
+        process.env["ADMIN_RECOVERY_EMAIL"] ||
+        process.env["ADMIN_EMAIL"] ||
+        "aaqib.mehmood@gmail.com",
       passwordHash: hashPassword(initialPassword, salt),
       salt,
     };
@@ -64,9 +79,9 @@ export function getAdminAccountSummary() {
 }
 
 export function verifyAdminCredentials(identifier: string, password: string) {
-  const envUsername = process.env.ADMIN_USERNAME || "admin";
-  const envEmail = process.env.ADMIN_RECOVERY_EMAIL || process.env.ADMIN_EMAIL;
-  const envPassword = process.env.ADMIN_PASSWORD;
+  const envUsername = process.env["ADMIN_USERNAME"] || "admin";
+  const envEmail = process.env["ADMIN_RECOVERY_EMAIL"] || process.env["ADMIN_EMAIL"];
+  const envPassword = process.env["ADMIN_PASSWORD"];
   const matchesEnvIdentifier =
     identifier.trim().toLowerCase() === envUsername.toLowerCase() ||
     Boolean(envEmail && identifier.trim().toLowerCase() === envEmail.toLowerCase());
@@ -185,26 +200,67 @@ export function verifyEmailCode(code: string, targetEmail: string) {
   return false;
 }
 
-export function createSession(role = "Super Admin") {
+export async function createSession(role = "Super Admin") {
   const token = randomBytes(32).toString("hex");
-  sessions.set(token, { role, expires: Date.now() + 1000 * 60 * 60 * 8 });
+  const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 8);
+  if (!sql && process.env["NODE_ENV"] === "production") {
+    throw new Error("DATABASE_URL is required for shared production admin sessions.");
+  }
+  if (sql) {
+    await ensureSessionTable();
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    await sql`DELETE FROM admin_sessions WHERE expires_at <= now()`;
+    await sql`INSERT INTO admin_sessions (token_hash, role, expires_at)
+      VALUES (${tokenHash}, ${role}, ${expiresAt.toISOString()})`;
+  } else {
+    sessions.set(token, { role, expires: expiresAt.getTime() });
+  }
   return token;
 }
 
-export function invalidateAdminSessions() {
+export async function invalidateAdminSessions() {
   sessions.clear();
+  if (sql) {
+    await ensureSessionTable();
+    await sql`DELETE FROM admin_sessions`;
+  }
 }
 
-export function getSession(request: Request) {
+function getSessionToken(request: Request) {
   const cookie = request.headers.get("cookie") || "";
   const match = cookie.match(/(?:^|;\s*)admin_session=([^;]+)/);
-  if (!match) return null;
-  const session = sessions.get(match[1]);
+  return match?.[1] ?? null;
+}
+
+export async function getSession(request: Request) {
+  const token = getSessionToken(request);
+  if (!token) return null;
+  if (sql) {
+    await ensureSessionTable();
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const rows = await sql`SELECT role FROM admin_sessions
+      WHERE token_hash = ${tokenHash} AND expires_at > now()
+      LIMIT 1`;
+    const row = rows[0];
+    return row ? { role: String(row["role"]) } : null;
+  }
+  const session = sessions.get(token);
   if (!session || session.expires < Date.now()) {
-    if (session) sessions.delete(match[1]);
+    if (session) sessions.delete(token);
     return null;
   }
   return session;
+}
+
+export async function deleteSession(request: Request) {
+  const token = getSessionToken(request);
+  if (!token) return;
+  sessions.delete(token);
+  if (sql) {
+    await ensureSessionTable();
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    await sql`DELETE FROM admin_sessions WHERE token_hash = ${tokenHash}`;
+  }
 }
 
 export function hashResetToken(token: string) {

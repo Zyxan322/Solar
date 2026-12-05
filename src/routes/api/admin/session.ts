@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   clearLoginFailures,
   createSession,
+  deleteSession,
   getLoginRateLimit,
   getSession,
   recordLoginFailure,
@@ -12,7 +13,7 @@ export const Route = createFileRoute("/api/admin/session")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const session = getSession(request);
+        const session = await getSession(request);
         return Response.json({ authenticated: Boolean(session), role: session?.role });
       },
       POST: async ({ request }) => {
@@ -40,7 +41,16 @@ export const Route = createFileRoute("/api/admin/session")({
           return Response.json({ error: "Invalid credentials." }, { status: 401 });
         }
         clearLoginFailures(identifier);
-        const token = createSession();
+        let token: string;
+        try {
+          token = await createSession();
+        } catch (error) {
+          console.error("Unable to create an admin session.", error);
+          return Response.json(
+            { error: "Admin session storage is unavailable. Check the server database setup." },
+            { status: 503 },
+          );
+        }
         const secureCookie = new URL(request.url).protocol === "https:" ? "; Secure" : "";
         return new Response(JSON.stringify({ authenticated: true }), {
           status: 200,
@@ -50,11 +60,13 @@ export const Route = createFileRoute("/api/admin/session")({
           },
         });
       },
-      DELETE: async () =>
-        new Response(null, {
+      DELETE: async ({ request }) => {
+        await deleteSession(request);
+        return new Response(null, {
           status: 204,
           headers: { "set-cookie": "admin_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0" },
-        }),
+        });
+      },
     },
   },
 });

@@ -14,11 +14,13 @@ export const Route = createFileRoute("/api/admin/account")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        if (!getSession(request)) return Response.json({ error: "Unauthorized" }, { status: 401 });
+        if (!(await getSession(request)))
+          return Response.json({ error: "Unauthorized" }, { status: 401 });
         return Response.json(getAdminAccountSummary());
       },
       POST: async ({ request }) => {
-        if (!getSession(request)) return Response.json({ error: "Unauthorized" }, { status: 401 });
+        if (!(await getSession(request)))
+          return Response.json({ error: "Unauthorized" }, { status: 401 });
         const body = (await request.json()) as {
           action?: "send-code" | "update";
           currentPassword?: string;
@@ -33,10 +35,8 @@ export const Route = createFileRoute("/api/admin/account")({
           return Response.json({ error: "Admin account is not configured." }, { status: 503 });
 
         if (body.action === "send-code") {
-          if (
-            !body.currentPassword ||
-            !verifyAdminCredentials(account.username, body.currentPassword)
-          ) {
+          const currentPassword = body.currentPassword;
+          if (!currentPassword || !verifyAdminCredentials(account.username, currentPassword)) {
             return Response.json({ error: "Current password is incorrect." }, { status: 401 });
           }
           const recipient = body.newEmail?.trim().toLowerCase() || account.email;
@@ -56,7 +56,7 @@ export const Route = createFileRoute("/api/admin/account")({
             );
           }
           const verification = createEmailVerificationCode(recipient);
-          if (verification.error)
+          if ("error" in verification)
             return Response.json({ error: verification.error }, { status: 429 });
 
           try {
@@ -109,8 +109,12 @@ export const Route = createFileRoute("/api/admin/account")({
             );
           }
           try {
-            const updated = updateAdminCredentials({ username, email, password: newPassword });
-            if (newPassword) invalidateAdminSessions();
+            const updated = updateAdminCredentials({
+              ...(username ? { username } : {}),
+              ...(email ? { email } : {}),
+              ...(newPassword !== undefined ? { password: newPassword } : {}),
+            });
+            if (newPassword) await invalidateAdminSessions();
             return Response.json(updated);
           } catch (error) {
             console.error("Unable to update admin credentials.", error);

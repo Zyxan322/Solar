@@ -77,7 +77,6 @@ const emptyProduct: Partial<Product> = {
   summary: "",
   specs: [],
   specifications: {},
-  price: undefined,
   currency: "PKR",
   contactForPrice: false,
   showPrice: true,
@@ -426,14 +425,17 @@ export function AdminApp() {
     }
   };
 
-  const bulkAction = async (changes: Record<string, unknown>) => {
+  const bulkAction = async (changes: Record<string, unknown>): Promise<void> => {
     if (!selected.size) return;
     const response = await fetch("/api/admin/products", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ ids: [...selected], changes }),
     });
-    if (!response.ok) return toast.error("Bulk update failed");
+    if (!response.ok) {
+      toast.error("Bulk update failed");
+      return;
+    }
     setProducts((current) =>
       current.map((product) =>
         selected.has(product.id) ? ({ ...product, ...changes } as Product) : product,
@@ -1089,14 +1091,20 @@ export function AdminApp() {
                         onClick={() => {
                           const name = window.prompt("Brand name", brand.name)?.trim();
                           if (!name) return;
-                          const website = window
-                            .prompt("Brand website", brand.website || "")
-                            ?.trim();
-                          const next = brands.map((entry) =>
-                            entry.id === brand.id
-                              ? { ...entry, name, website: website || undefined }
-                              : entry,
-                          );
+                          const website = window.prompt("Brand website", brand.website || "");
+                          const next = brands.map((entry) => {
+                            if (entry.id !== brand.id) return entry;
+                            const { website: _previousWebsite, ...brandWithoutWebsite } = entry;
+                            return {
+                              ...brandWithoutWebsite,
+                              name,
+                              ...(website === null
+                                ? entry.website
+                                  ? { website: entry.website }
+                                  : {}
+                                : { website: website.trim() }),
+                            };
+                          });
                           saveCatalog(next, categories, settings).then(
                             (ok) => ok && toast.success("Brand updated"),
                           );
@@ -1584,9 +1592,15 @@ export function AdminApp() {
                   Brand
                   <select
                     value={editor.brandId || ""}
-                    onChange={(event) =>
-                      setEditor({ ...editor, brandId: event.target.value || undefined })
-                    }
+                    onChange={(event) => {
+                      const brandId = event.target.value;
+                      if (brandId) {
+                        setEditor({ ...editor, brandId });
+                      } else {
+                        const { brandId: _brandId, ...productWithoutBrand } = editor;
+                        setEditor(productWithoutBrand);
+                      }
+                    }}
                     className="mt-2 h-11 w-full rounded-lg border px-3"
                   >
                     <option value="">No brand / other</option>
@@ -1632,12 +1646,14 @@ export function AdminApp() {
                   <input
                     type="number"
                     value={editor.price ?? ""}
-                    onChange={(event) =>
-                      setEditor({
-                        ...editor,
-                        price: event.target.value === "" ? undefined : Number(event.target.value),
-                      })
-                    }
+                    onChange={(event) => {
+                      if (event.target.value === "") {
+                        const { price: _price, ...productWithoutPrice } = editor;
+                        setEditor(productWithoutPrice);
+                      } else {
+                        setEditor({ ...editor, price: Number(event.target.value) });
+                      }
+                    }}
                     className="mt-2 h-11 w-full rounded-lg border px-3"
                   />
                 </label>

@@ -17,7 +17,8 @@ export const Route = createFileRoute("/api/admin/uploads")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        if (!getSession(request)) return Response.json({ error: "Unauthorized" }, { status: 401 });
+        if (!(await getSession(request)))
+          return Response.json({ error: "Unauthorized" }, { status: 401 });
 
         const formData = await request.formData();
         const file = formData.get("file");

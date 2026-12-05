@@ -6,16 +6,19 @@ export const Route = createFileRoute("/api/admin/products")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        if (!getSession(request)) return Response.json({ error: "Unauthorized" }, { status: 401 });
+        if (!(await getSession(request)))
+          return Response.json({ error: "Unauthorized" }, { status: 401 });
         return Response.json((await readStore()).products);
       },
       POST: async ({ request }) => {
-        if (!getSession(request)) return Response.json({ error: "Unauthorized" }, { status: 401 });
+        if (!(await getSession(request)))
+          return Response.json({ error: "Unauthorized" }, { status: 401 });
         const body = await request.json();
         return Response.json(await saveProduct(body as Parameters<typeof saveProduct>[0]));
       },
       PATCH: async ({ request }) => {
-        if (!getSession(request)) return Response.json({ error: "Unauthorized" }, { status: 401 });
+        if (!(await getSession(request)))
+          return Response.json({ error: "Unauthorized" }, { status: 401 });
         const body = (await request.json()) as {
           ids?: string[];
           changes?: Record<string, unknown>;

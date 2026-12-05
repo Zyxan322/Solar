@@ -7,7 +7,8 @@ export const Route = createFileRoute("/api/admin/catalog")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        if (!getSession(request)) return Response.json({ error: "Unauthorized" }, { status: 401 });
+        if (!(await getSession(request)))
+          return Response.json({ error: "Unauthorized" }, { status: 401 });
         const store = await readStore();
         return Response.json({
           brands: store.brands,
@@ -16,7 +17,8 @@ export const Route = createFileRoute("/api/admin/catalog")({
         });
       },
       PUT: async ({ request }) => {
-        if (!getSession(request)) return Response.json({ error: "Unauthorized" }, { status: 401 });
+        if (!(await getSession(request)))
+          return Response.json({ error: "Unauthorized" }, { status: 401 });
         const body = (await request.json()) as {
           brands?: unknown[];
           categories?: unknown[];

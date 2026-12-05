@@ -275,11 +275,7 @@ const productImages: Record<string, { image: string; alt: string; gallery?: stri
   "mora-aes-c63-breakers": {
     image: getMoraProductAsset("MORA AES C63.png"),
     alt: "MORA AES C63 circuit breakers",
-    gallery: [
-      getMoraProductAsset("AES C63.png"),
-      moraAesC63Breakers,
-      moraAesC63BreakersAlt,
-    ],
+    gallery: [getMoraProductAsset("AES C63.png"), moraAesC63Breakers, moraAesC63BreakersAlt],
   },
   "mora-aes-20dcpv-1000v": {
     image: getMoraProductAsset("2 POLE DC SPD.png"),
@@ -420,10 +416,7 @@ export const products: Product[] = productRecords.map((product) => {
       resolveProductAsset(product) ??
       categoryProductImages[product.categoryId]?.image ??
       productPanel,
-    alt:
-      directAsset?.alt ??
-      categoryProductImages[product.categoryId]?.alt ??
-      `${product.name} product image`,
+    alt: categoryProductImages[product.categoryId]?.alt ?? `${product.name} product image`,
   };
 
   if (!directAsset && !resolvedAsset.image) {

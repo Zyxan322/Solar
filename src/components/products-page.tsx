@@ -314,7 +314,11 @@ export function ProductsPageContent({
                   ...record,
                   image: record.image || existing.image,
                   alt: record.alt || existing.alt,
-                  gallery: record.gallery?.length ? record.gallery : existing.gallery,
+                  ...(record.gallery?.length
+                    ? { gallery: record.gallery }
+                    : existing.gallery
+                      ? { gallery: existing.gallery }
+                      : {}),
                 }
               : record;
           }),
@@ -565,8 +569,8 @@ export function ProductsPageContent({
                   <ProductTile
                     key={product.id}
                     product={product}
-                    liveBrands={liveBrands}
-                    liveCategories={liveCategories}
+                    {...(liveBrands ? { liveBrands } : {})}
+                    {...(liveCategories ? { liveCategories } : {})}
                     onAdd={() => {
                       addItem(product);
                       toast.success("Added to cart");
