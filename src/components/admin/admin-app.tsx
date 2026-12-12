@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import logoImage from "@/assets/logo.jpg";
+import { getDealPricing } from "@/data/deals";
 
 type Product = {
   id: string;
@@ -32,6 +33,9 @@ type Product = {
   specs: string[];
   specifications: Record<string, string>;
   price?: number;
+  isDeal?: boolean;
+  dealPrice?: number;
+  dealBadge?: string;
   currency: string;
   contactForPrice: boolean;
   showPrice: boolean;
@@ -85,6 +89,8 @@ const emptyProduct: Partial<Product> = {
   stock: 0,
   lowStock: 5,
   alt: "",
+  isDeal: false,
+  dealBadge: "DEAL",
 };
 
 const navItems = [
@@ -374,6 +380,10 @@ export function AdminApp() {
   const saveProduct = async (event: FormEvent) => {
     event.preventDefault();
     if (!editor) return;
+    if (editor.isDeal && !getDealPricing(editor)) {
+      toast.error("Enter a deal price lower than the regular price before saving.");
+      return;
+    }
     const existing = Boolean(editor.id);
     setSavingProduct(true);
     try {
@@ -478,6 +488,28 @@ export function AdminApp() {
       body: JSON.stringify({ ids: [productId], changes: { stock } }),
     });
     if (response.ok) toast.success("Inventory updated");
+  };
+
+  const updateDealStatus = async (product: Product, isDeal: boolean) => {
+    if (isDeal && !getDealPricing({ ...product, isDeal })) {
+      toast.error("Set a deal price lower than the regular price to activate this deal.");
+      openProductEditor(product);
+      return;
+    }
+    const response = await fetch("/api/admin/products", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ids: [product.id], changes: { isDeal } }),
+    });
+    const result = (await response.json()) as { error?: string };
+    if (!response.ok) {
+      toast.error(result.error || "Unable to update deal status");
+      return;
+    }
+    setProducts((current) =>
+      current.map((entry) => (entry.id === product.id ? { ...entry, isDeal } : entry)),
+    );
+    toast.success(isDeal ? "Deal activated" : "Deal deactivated");
   };
 
   const exportCsv = () => {
@@ -871,6 +903,7 @@ export function AdminApp() {
                       <th className="px-2 py-3">Product</th>
                       <th className="px-3 py-3">Category</th>
                       <th className="px-3 py-3">Price</th>
+                      <th className="px-3 py-3">On deal</th>
                       <th className="px-3 py-3">Stock</th>
                       <th className="px-3 py-3">Status</th>
                       <th className="px-4 py-3" />
@@ -912,6 +945,14 @@ export function AdminApp() {
                           {product.price
                             ? `${product.currency} ${product.price.toLocaleString("en-PK")}`
                             : "On request"}
+                        </td>
+                        <td className="px-3 py-3">
+                          <input
+                            type="checkbox"
+                            aria-label={`${product.isDeal ? "Deactivate" : "Activate"} deal for ${product.name}`}
+                            checked={product.isDeal ?? false}
+                            onChange={(event) => updateDealStatus(product, event.target.checked)}
+                          />
                         </td>
                         <td className="px-3 py-3">
                           {active === "inventory" ? (
@@ -1657,6 +1698,64 @@ export function AdminApp() {
                     className="mt-2 h-11 w-full rounded-lg border px-3"
                   />
                 </label>
+                <label className="flex items-center gap-2 text-sm font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={editor.isDeal ?? false}
+                    onChange={(event) =>
+                      setEditor({
+                        ...editor,
+                        isDeal: event.target.checked,
+                        dealBadge: editor.dealBadge?.trim() || "DEAL",
+                      })
+                    }
+                  />
+                  On Deal
+                </label>
+                <label className="text-sm font-medium">
+                  Deal / discounted price (PKR)
+                  <input
+                    type="number"
+                    min="0.01"
+                    step="any"
+                    required={Boolean(editor.isDeal)}
+                    value={editor.dealPrice ?? ""}
+                    onChange={(event) => {
+                      if (event.target.value === "") {
+                        const { dealPrice: _dealPrice, ...productWithoutDealPrice } = editor;
+                        setEditor(productWithoutDealPrice);
+                      } else {
+                        setEditor({ ...editor, dealPrice: Number(event.target.value) });
+                      }
+                    }}
+                    className="mt-2 h-11 w-full rounded-lg border px-3"
+                  />
+                </label>
+                <label className="text-sm font-medium">
+                  Deal badge / tag
+                  <input
+                    value={editor.dealBadge || "DEAL"}
+                    onChange={(event) => setEditor({ ...editor, dealBadge: event.target.value })}
+                    placeholder="DEAL"
+                    className="mt-2 h-11 w-full rounded-lg border px-3"
+                  />
+                </label>
+                <div className="sm:col-span-3 rounded-xl border border-emerald-100 bg-emerald-50/70 px-4 py-3 text-sm">
+                  {getDealPricing(editor) ? (
+                    <p className="font-semibold text-emerald-900">
+                      {getDealPricing(editor)?.discountPercentage}% discount · Save PKR{" "}
+                      {getDealPricing(editor)?.savings.toLocaleString("en-PK")}
+                    </p>
+                  ) : editor.isDeal ? (
+                    <p className="font-medium text-rose-700">
+                      Enter a deal price lower than the regular price to activate the offer.
+                    </p>
+                  ) : (
+                    <p className="text-slate-600">
+                      Turn on the deal to publish discounted pricing for this product.
+                    </p>
+                  )}
+                </div>
                 <label className="text-sm font-medium">
                   Stock quantity
                   <input

@@ -1,19 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { products, type Product, withProductDefaults } from "@/data/site";
-import { useCart, formatPrice } from "./cart-context";
+import { useCart } from "./cart-context";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { MagneticButton } from "./ui/magnetic-button";
 import { SectionHeading } from "./ui/section-heading";
 import { Reveal } from "./ui/reveal";
 import { ProductCard } from "./product-card";
+import { ProductPricing } from "./deal-pricing";
+import { DealsSlider } from "./deals-slider";
 import { usePublicCatalog } from "@/hooks/use-public-catalog";
 import {
   getProductCategoryPriority,
   getProductFilterCategoryId,
   getProductsForFilterCategory,
   isAvailablePricedProduct,
+  isActiveDealProduct,
   productFilterCategories,
 } from "@/data/shopping-categories";
 
@@ -42,8 +45,10 @@ export function ProductShowcase({
         Number(Boolean(b.featured)) - Number(Boolean(a.featured)) ||
         (b.price ?? 0) - (a.price ?? 0),
     );
+  const activeDeals = availableProducts.filter(isActiveDealProduct);
   const categories = [
     { id: "all", label: "All Products" },
+    ...(activeDeals.length ? [{ id: "deals", label: "Deals" }] : []),
     ...productFilterCategories.filter((category) =>
       availableProducts.some((product) => getProductFilterCategoryId(product) === category.id),
     ),
@@ -62,7 +67,10 @@ export function ProductShowcase({
       });
   }, []);
 
-  const visibleProducts = getProductsForFilterCategory(selectedCategory, availableProducts);
+  const visibleProducts =
+    selectedCategory === "deals"
+      ? activeDeals
+      : getProductsForFilterCategory(selectedCategory, availableProducts);
   const pageSize = 24;
   const pageCount = Math.max(1, Math.ceil(visibleProducts.length / pageSize));
   const pageProducts = visibleProducts.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -71,6 +79,10 @@ export function ProductShowcase({
     trackRef.current?.scrollTo({ left: 0 });
     setCurrentPage(1);
   }, [selectedCategory]);
+
+  useEffect(() => {
+    if (selectedCategory === "deals" && !activeDeals.length) setSelectedCategory("all");
+  }, [activeDeals.length, selectedCategory]);
 
   const scrollBy = (dir: number) => {
     trackRef.current?.scrollBy({
@@ -115,6 +127,8 @@ export function ProductShowcase({
           ) : null}
         </div>
       </div>
+
+      <DealsSlider products={activeDeals} />
 
       {showCategoryFilters ? (
         <div className="mx-auto mt-8 max-w-7xl px-5 lg:px-8">
@@ -249,13 +263,9 @@ export function ProductShowcase({
                     {selectedProduct.summary}
                   </DialogDescription>
                 </DialogHeader>
-                <p className="mt-5 font-semibold text-primary">
-                  {selectedProduct.showPrice === false ||
-                  selectedProduct.contactForPrice ||
-                  selectedProduct.price === undefined
-                    ? "Price on request"
-                    : `${formatPrice(selectedProduct.price)}${selectedProduct.priceUnit ? ` / ${selectedProduct.priceUnit}` : ""}`}
-                </p>
+                <div className="mt-5">
+                  <ProductPricing product={selectedProduct} prominent />
+                </div>
                 <h3 className="mt-6 text-xs font-semibold tracking-[0.16em] text-muted-foreground uppercase">
                   Product details
                 </h3>

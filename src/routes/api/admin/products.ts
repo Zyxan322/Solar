@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getSession } from "@/lib/admin-auth";
-import { readStore, saveProduct, writeStore } from "@/lib/admin-store";
+import { getDealPricing } from "@/data/deals";
+import { ProductValidationError, readStore, saveProduct, writeStore } from "@/lib/admin-store";
 
 export const Route = createFileRoute("/api/admin/products")({
   server: {
@@ -14,7 +15,13 @@ export const Route = createFileRoute("/api/admin/products")({
         if (!(await getSession(request)))
           return Response.json({ error: "Unauthorized" }, { status: 401 });
         const body = await request.json();
-        return Response.json(await saveProduct(body as Parameters<typeof saveProduct>[0]));
+        try {
+          return Response.json(await saveProduct(body as Parameters<typeof saveProduct>[0]));
+        } catch (error) {
+          if (error instanceof ProductValidationError)
+            return Response.json({ error: error.message }, { status: 400 });
+          throw error;
+        }
       },
       PATCH: async ({ request }) => {
         if (!(await getSession(request)))
@@ -26,9 +33,21 @@ export const Route = createFileRoute("/api/admin/products")({
         if (!body.ids?.length)
           return Response.json({ error: "No products selected." }, { status: 400 });
         const store = await readStore();
-        store.products = store.products.map((product) =>
+        const updatedProducts = store.products.map((product) =>
           body.ids?.includes(product.id) ? { ...product, ...body.changes } : product,
         );
+        if (
+          updatedProducts.some(
+            (product) =>
+              body.ids?.includes(product.id) && product.isDeal && !getDealPricing(product),
+          )
+        ) {
+          return Response.json(
+            { error: "A deal needs a valid deal price lower than the regular price." },
+            { status: 400 },
+          );
+        }
+        store.products = updatedProducts;
         await writeStore(store);
         return Response.json({ updated: body.ids.length });
       },

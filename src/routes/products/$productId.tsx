@@ -12,7 +12,8 @@ import {
 } from "@/data/site";
 import { getProductPageImage } from "@/data/product-page-media";
 import { ProductImage } from "@/components/product-image";
-import { useCart, formatPrice } from "@/components/cart-context";
+import { ProductPricing } from "@/components/deal-pricing";
+import { useCart } from "@/components/cart-context";
 import { usePublicCatalog } from "@/hooks/use-public-catalog";
 
 export const Route = createFileRoute("/products/$productId")({
@@ -170,11 +171,9 @@ function ProductDetailsPage() {
             ) : null}
             <p className="mt-5 max-w-xl leading-relaxed text-slate-600">{product.summary}</p>
 
-            <p className="mt-6 text-xl font-semibold text-slate-900">
-              {product.showPrice === false || product.contactForPrice || product.price === undefined
-                ? "Price on request"
-                : `${formatPrice(product.price)}${product.priceUnit ? ` / ${product.priceUnit}` : ""}`}
-            </p>
+            <div className="mt-6">
+              <ProductPricing product={product} prominent />
+            </div>
             <p className="mt-1 text-xs text-slate-500">
               Indicative pricing. Contact us to confirm current availability and final pricing.
             </p>

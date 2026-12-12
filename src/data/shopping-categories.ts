@@ -1,4 +1,5 @@
 import { brands, type Product } from "@/data/site";
+import { getDealPricing } from "@/data/deals";
 
 export const shoppingCategories = [
   {
@@ -116,6 +117,17 @@ export function isAvailablePricedProduct(product: Product) {
     product.price >= 0 &&
     product.showPrice !== false &&
     !product.contactForPrice
+  );
+}
+
+export function isActiveDealProduct(product: Product) {
+  return (
+    getDealPricing(product) !== null &&
+    typeof product.stock === "number" &&
+    Number.isFinite(product.stock) &&
+    product.stock > 0 &&
+    product.status !== "draft" &&
+    isAvailablePricedProduct(product)
   );
 }
 

@@ -15,12 +15,16 @@ import {
   getProductFilterCategoryIdFromId,
   getProductsForFilterCategory,
   isAvailablePricedProduct,
+  isActiveDealProduct,
   productFilterCategories,
   shoppingCategories,
 } from "@/data/shopping-categories";
 import { getProductPageImage } from "@/data/product-page-media";
 import { ProductImage } from "@/components/product-image";
 import { useCart, formatPrice } from "@/components/cart-context";
+import { ProductPricing } from "@/components/deal-pricing";
+import { DealsSlider } from "@/components/deals-slider";
+import { getProductDisplayPrice } from "@/data/deals";
 import { Slider } from "@/components/ui/slider";
 import {
   Sheet,
@@ -109,17 +113,9 @@ function ProductTile({
         ) : (
           <span className="mt-1 block h-4" aria-hidden="true" />
         )}
-        <p className="mt-3 text-base font-bold tracking-tight text-slate-900 sm:text-lg">
-          {product.showPrice === false || product.contactForPrice || product.price === undefined
-            ? "Price on request"
-            : formatPrice(product.price)}
-          {product.showPrice !== false &&
-          !product.contactForPrice &&
-          product.price !== undefined &&
-          product.priceUnit ? (
-            <span className="ml-1 text-xs font-medium text-slate-500">/ {product.priceUnit}</span>
-          ) : null}
-        </p>
+        <div className="mt-3">
+          <ProductPricing product={product} />
+        </div>
         <p className="mt-1 text-xs font-medium text-emerald-800">In stock</p>
         <div className="mt-auto grid grid-cols-1 gap-2 pt-4 min-[430px]:grid-cols-2">
           <Link
@@ -329,14 +325,19 @@ export function ProductsPageContent({
     () => liveProducts.filter(isAvailablePricedProduct),
     [liveProducts],
   );
+  const activeDeals = useMemo(
+    () => availableProducts.filter(isActiveDealProduct),
+    [availableProducts],
+  );
   const categoryProducts = useMemo(() => {
+    if (categoryId === "deals") return activeDeals;
     const filterCategoryId = getProductFilterCategoryIdFromId(categoryId);
     return filterCategoryId
       ? getProductsForFilterCategory(filterCategoryId, availableProducts)
       : categoryId === "all"
         ? availableProducts
         : availableProducts.filter((product) => product.categoryId === categoryId);
-  }, [availableProducts, categoryId]);
+  }, [activeDeals, availableProducts, categoryId]);
   const availableBrands = useMemo(() => {
     const counts = new Map<string, number>();
     for (const product of categoryProducts) {
@@ -354,6 +355,7 @@ export function ProductsPageContent({
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
     const filtered = categoryProducts.filter((product) => {
+      const displayPrice = getProductDisplayPrice(product);
       const brandName = getBrandName(product.brandId) ?? "";
       const searchText =
         `${product.name} ${product.model ?? ""} ${brandName} ${product.summary} ${product.specs.join(" ")} ${getProductCategoryLabel(product.categoryId)}`.toLowerCase();
@@ -362,9 +364,9 @@ export function ProductsPageContent({
         selectedBrands.includes(product.brandId?.trim() || "unspecified");
       const matchesPrice =
         !hasPriceFilter ||
-        (product.price !== undefined &&
-          product.price >= priceRange[0] &&
-          product.price <= priceRange[1]);
+        (displayPrice !== undefined &&
+          displayPrice >= priceRange[0] &&
+          displayPrice <= priceRange[1]);
       return matchesBrand && matchesPrice && (!query || searchText.includes(query));
     });
 
@@ -382,8 +384,10 @@ export function ProductsPageContent({
           products.findIndex((product) => product.id === a.id)
         );
       }
-      if (sort === "price-asc") return (a.price ?? Infinity) - (b.price ?? Infinity);
-      if (sort === "price-desc") return (b.price ?? -Infinity) - (a.price ?? -Infinity);
+      if (sort === "price-asc")
+        return (getProductDisplayPrice(a) ?? Infinity) - (getProductDisplayPrice(b) ?? Infinity);
+      if (sort === "price-desc")
+        return (getProductDisplayPrice(b) ?? -Infinity) - (getProductDisplayPrice(a) ?? -Infinity);
       return (
         Number(Boolean(b.featured)) - Number(Boolean(a.featured)) || (b.price ?? 0) - (a.price ?? 0)
       );
@@ -425,12 +429,16 @@ export function ProductsPageContent({
   const title =
     shoppingCategory?.label ??
     catalogCategory?.label ??
-    (categoryId === "all"
-      ? "Solar equipment, thoughtfully selected."
-      : getProductCategoryLabel(categoryId));
+    (categoryId === "deals"
+      ? "Deals"
+      : categoryId === "all"
+        ? "Solar equipment, thoughtfully selected."
+        : getProductCategoryLabel(categoryId));
   const description =
-    shoppingCategory?.description ??
-    "Browse in-stock solar essentials for homes and businesses with current PKR prices.";
+    categoryId === "deals"
+      ? "Browse current offers on in-stock solar and electrical products."
+      : (shoppingCategory?.description ??
+        "Browse in-stock solar essentials for homes and businesses with current PKR prices.");
 
   return (
     <main className="min-h-screen bg-slate-50 pb-20 pt-28 text-slate-900 sm:pt-32">
@@ -476,6 +484,8 @@ export function ProductsPageContent({
           </div>
         </header>
 
+        <DealsSlider products={activeDeals} />
+
         <nav
           aria-label="Filter products by category"
           className="mb-5 flex gap-1 overflow-x-auto rounded-full border border-slate-200 bg-white p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -492,6 +502,20 @@ export function ProductsPageContent({
             All Products{" "}
             <span className="ml-2 text-xs tabular-nums">{availableProducts.length}</span>
           </Link>
+          {activeDeals.length ? (
+            <Link
+              to="/categories/$categoryId"
+              params={{ categoryId: "deals" }}
+              aria-current={categoryId === "deals" ? "page" : undefined}
+              className={`inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-semibold ${
+                categoryId === "deals"
+                  ? "bg-emerald-800 text-white"
+                  : "text-rose-700 hover:bg-rose-50"
+              }`}
+            >
+              Deals <span className="ml-2 text-xs tabular-nums">{activeDeals.length}</span>
+            </Link>
+          ) : null}
           {productFilterCategories
             .filter((category) =>
               availableProducts.some(

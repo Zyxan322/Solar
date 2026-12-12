@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { neon } from "@neondatabase/serverless";
 import { productRecords, brands, productCategories } from "@/data/catalog";
+import { getDealPricing } from "@/data/deals";
 
 export type AdminProduct = {
   id: string;
@@ -19,6 +20,9 @@ export type AdminProduct = {
   specs: string[];
   specifications: Record<string, string>;
   price?: number;
+  isDeal?: boolean;
+  dealPrice?: number;
+  dealBadge?: string;
   salePrice?: number;
   wholesalePrice?: number;
   priceUnit?: string;
@@ -103,6 +107,8 @@ async function dbWrite(store: Store) {
 }
 const MORA_CATALOG_VERSION = 1;
 
+export class ProductValidationError extends Error {}
+
 function slugify(value: string) {
   return value
     .toLowerCase()
@@ -124,6 +130,8 @@ function seedProduct(product: (typeof productRecords)[number], index: number): A
     specs: product.specs,
     specifications: {},
     ...(product.price !== undefined ? { price: product.price } : {}),
+    isDeal: false,
+    dealBadge: "DEAL",
     ...(product.priceUnit !== undefined ? { priceUnit: product.priceUnit } : {}),
     currency: "PKR",
     contactForPrice: product.price === undefined,
@@ -284,6 +292,16 @@ export async function saveProduct(input: Partial<AdminProduct>, existingId?: str
     specs: input.specs ?? previous?.specs ?? [],
     specifications: input.specifications ?? previous?.specifications ?? {},
     ...(input.price !== undefined ? { price: input.price } : {}),
+    isDeal: input.isDeal ?? previous?.isDeal ?? false,
+    ...(input.dealPrice !== undefined
+      ? { dealPrice: input.dealPrice }
+      : previous?.dealPrice !== undefined
+        ? { dealPrice: previous.dealPrice }
+        : {}),
+    dealBadge:
+      input.dealBadge !== undefined
+        ? input.dealBadge.trim() || "DEAL"
+        : previous?.dealBadge || "DEAL",
     ...(input.salePrice !== undefined ? { salePrice: input.salePrice } : {}),
     ...(input.wholesalePrice !== undefined ? { wholesalePrice: input.wholesalePrice } : {}),
     ...(input.priceUnit !== undefined ? { priceUnit: input.priceUnit } : {}),
@@ -300,6 +318,12 @@ export async function saveProduct(input: Partial<AdminProduct>, existingId?: str
     tags: input.tags ?? [],
     slug: slugify(input.slug || input.name || id),
   };
+
+  if (product.isDeal && !getDealPricing(product)) {
+    throw new ProductValidationError(
+      "A deal needs a valid deal price lower than the regular price.",
+    );
+  }
 
   if (existingId) {
     store.products = store.products.map((entry) => (entry.id === existingId ? product : entry));
