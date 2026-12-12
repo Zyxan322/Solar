@@ -140,10 +140,12 @@ export function ProductShowcase({
               const count =
                 category.id === "all"
                   ? availableProducts.length
-                  : availableProducts.filter(
-                      (product) =>
-                        getProductFilterCategoryId(product, visibleCategories) === category.id,
-                    ).length;
+                  : category.id === "deals"
+                    ? activeDeals.length
+                    : availableProducts.filter(
+                        (product) =>
+                          getProductFilterCategoryId(product, visibleCategories) === category.id,
+                      ).length;
               const isSelected = selectedCategory === category.id;
 
               return (
