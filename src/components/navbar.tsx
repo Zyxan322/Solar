@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, ChevronDown } from "lucide-react";
-import { navigation, company, products } from "@/data/site";
+import { navigation, company, products, withProductDefaults, type Product } from "@/data/site";
 import { getHeaderProductCategories } from "@/data/shopping-categories";
 import { formatPrice } from "./cart-context";
 import { ProductImage } from "./product-image";
@@ -22,9 +22,24 @@ export function Navbar() {
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(() => new Set());
   const [expandedCompanies, setExpandedCompanies] = useState<Set<string>>(() => new Set());
   const [expandedProducts, setExpandedProducts] = useState<Set<string>>(() => new Set());
+  const [liveProducts, setLiveProducts] = useState(products);
   const closeTimer = useRef<number | null>(null);
-  const headerCategories = useMemo(() => getHeaderProductCategories(products), []);
+  const headerCategories = useMemo(
+    () => getHeaderProductCategories(liveProducts, catalog?.categories, catalog?.brands),
+    [catalog?.brands, catalog?.categories, liveProducts],
+  );
   const headerNavigation = navigation.filter((item) => item.label !== "Shop");
+
+  useEffect(() => {
+    fetch("/api/products")
+      .then((response) =>
+        response.ok ? response.json() : Promise.reject(new Error("Catalog unavailable")),
+      )
+      .then((records: Product[]) => {
+        setLiveProducts(records.map(withProductDefaults));
+      })
+      .catch(() => setLiveProducts(products));
+  }, []);
 
   const toggleExpanded = (
     setter: (update: (current: Set<string>) => Set<string>) => void,
@@ -158,7 +173,8 @@ export function Navbar() {
                       ? headerCategories.map((category) => (
                           <li key={category.id} onMouseEnter={() => openCategoryMenu(category.id)}>
                             <Link
-                              to={category.href}
+                              to="/categories/$categoryId"
+                              params={{ categoryId: category.id }}
                               aria-haspopup="true"
                               aria-expanded={activeCategory === category.id}
                               aria-controls="category-mega-menu"
@@ -365,7 +381,8 @@ export function Navbar() {
                       <li key={category.id} className="border-b border-border/60 py-2">
                         <div className="flex items-center gap-3">
                           <Link
-                            to={category.href}
+                            to="/categories/$categoryId"
+                            params={{ categoryId: category.id }}
                             onClick={() => setOpen(false)}
                             className="flex-1 py-2 font-display text-2xl font-semibold transition-colors hover:text-primary"
                           >
@@ -469,7 +486,8 @@ export function Navbar() {
                               })}
                             </ul>
                             <Link
-                              to={category.href}
+                              to="/categories/$categoryId"
+                              params={{ categoryId: category.id }}
                               onClick={() => setOpen(false)}
                               className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-primary"
                             >

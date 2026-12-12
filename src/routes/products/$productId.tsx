@@ -8,6 +8,7 @@ import {
   getProductQuoteUrl,
   products,
   type Product,
+  withProductDefaults,
 } from "@/data/site";
 import { getProductPageImage } from "@/data/product-page-media";
 import { ProductImage } from "@/components/product-image";
@@ -52,21 +53,7 @@ function ProductDetailsPage() {
           setLiveProduct(undefined);
           return;
         }
-        const existing = products.find((entry) => entry.id === productId);
-        setLiveProduct(
-          existing
-            ? {
-                ...existing,
-                ...record,
-                image: record.image || existing.image,
-                ...(record.gallery?.length
-                  ? { gallery: record.gallery }
-                  : existing.gallery
-                    ? { gallery: existing.gallery }
-                    : {}),
-              }
-            : record,
-        );
+        setLiveProduct(withProductDefaults(record));
       })
       .catch(() => setLiveProduct(products.find((entry) => entry.id === productId)));
   }, [productId]);
@@ -184,7 +171,7 @@ function ProductDetailsPage() {
             <p className="mt-5 max-w-xl leading-relaxed text-slate-600">{product.summary}</p>
 
             <p className="mt-6 text-xl font-semibold text-slate-900">
-              {product.price === undefined
+              {product.showPrice === false || product.contactForPrice || product.price === undefined
                 ? "Price on request"
                 : `${formatPrice(product.price)}${product.priceUnit ? ` / ${product.priceUnit}` : ""}`}
             </p>

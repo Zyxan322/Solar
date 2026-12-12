@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Minus, Plus } from "lucide-react";
-import { productCategories, products, type Product } from "@/data/site";
+import { productCategories, products, type Product, withProductDefaults } from "@/data/site";
 import { useCart, formatPrice } from "./cart-context";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
@@ -9,26 +9,51 @@ import { MagneticButton } from "./ui/magnetic-button";
 import { SectionHeading } from "./ui/section-heading";
 import { Reveal } from "./ui/reveal";
 import { ProductCard } from "./product-card";
+import { usePublicCatalog } from "@/hooks/use-public-catalog";
 
 export function ProductShowcase({
   layout = "grid",
   featuredLimit,
+  showCategoryFilters = true,
 }: {
   layout?: "carousel" | "grid";
   featuredLimit?: number;
+  showCategoryFilters?: boolean;
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [catalogProducts, setCatalogProducts] =
+    useState<(Product & { featured?: boolean })[]>(products);
+  const [catalogLoaded, setCatalogLoaded] = useState(false);
   const [detailQuantity, setDetailQuantity] = useState(1);
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
   const { addItem } = useCart();
+  const publicCatalog = usePublicCatalog();
   const isGrid = layout === "grid";
-  const categories = [{ id: "all", label: "All Products" }, ...productCategories];
+  const categories = [
+    { id: "all", label: "All Products" },
+    ...(publicCatalog?.categories ?? productCategories),
+  ];
+
+  useEffect(() => {
+    fetch("/api/products")
+      .then((response) =>
+        response.ok ? response.json() : Promise.reject(new Error("Unable to load products")),
+      )
+      .then((records: (Product & { featured?: boolean })[]) => {
+        setCatalogProducts(records.map(withProductDefaults));
+        setCatalogLoaded(true);
+      })
+      .catch(() => {
+        toast.error("Unable to load the latest products. Showing the saved catalogue instead.");
+      });
+  }, []);
+
   const visibleProducts =
     selectedCategory === "all"
-      ? products
-      : products.filter((product) => product.categoryId === selectedCategory);
+      ? catalogProducts
+      : catalogProducts.filter((product) => product.categoryId === selectedCategory);
   const pageSize = 24;
   const pageCount = Math.max(1, Math.ceil(visibleProducts.length / pageSize));
   const categoryHighlights = productCategories.flatMap((category) => {
@@ -38,10 +63,12 @@ export function ProductShowcase({
     return product ? [product] : [];
   });
   const highlightedIds = new Set(categoryHighlights.map((product) => product.id));
-  const featuredProducts = [
-    ...categoryHighlights,
-    ...visibleProducts.filter((product) => !highlightedIds.has(product.id)),
-  ];
+  const featuredProducts = catalogLoaded
+    ? visibleProducts.filter((product) => product.featured)
+    : [
+        ...categoryHighlights,
+        ...visibleProducts.filter((product) => !highlightedIds.has(product.id)),
+      ];
   const pageProducts =
     featuredLimit === undefined
       ? visibleProducts.slice((currentPage - 1) * pageSize, currentPage * pageSize)
@@ -96,47 +123,49 @@ export function ProductShowcase({
         </div>
       </div>
 
-      <div className="mx-auto mt-8 max-w-7xl px-5 lg:px-8">
-        <div
-          aria-label="Filter products by category"
-          role="group"
-          className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-slate-200 bg-slate-100 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          {categories.map((category) => {
-            const count =
-              category.id === "all"
-                ? products.length
-                : products.filter((product) => product.categoryId === category.id).length;
-            const isSelected = selectedCategory === category.id;
+      {showCategoryFilters ? (
+        <div className="mx-auto mt-8 max-w-7xl px-5 lg:px-8">
+          <div
+            aria-label="Filter products by category"
+            role="group"
+            className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-slate-200 bg-slate-100 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {categories.map((category) => {
+              const count =
+                category.id === "all"
+                  ? catalogProducts.length
+                  : catalogProducts.filter((product) => product.categoryId === category.id).length;
+              const isSelected = selectedCategory === category.id;
 
-            return (
-              <button
-                key={category.id}
-                type="button"
-                aria-pressed={isSelected}
-                onClick={() => {
-                  setSelectedCategory(category.id);
-                  setCurrentPage(1);
-                }}
-                className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition-colors ${
-                  isSelected
-                    ? "bg-white text-slate-900 shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                {category.label}
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none ${
-                    isSelected ? "bg-slate-100 text-slate-600" : "bg-slate-200/70 text-slate-500"
+              return (
+                <button
+                  key={category.id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    setSelectedCategory(category.id);
+                    setCurrentPage(1);
+                  }}
+                  className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition-colors ${
+                    isSelected
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
+                  {category.label}
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none ${
+                      isSelected ? "bg-slate-100 text-slate-600" : "bg-slate-200/70 text-slate-500"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      ) : null}
 
       <div
         ref={trackRef}
@@ -155,6 +184,10 @@ export function ProductShowcase({
           >
             <ProductCard
               product={product}
+              categoryLabel={
+                publicCatalog?.categories.find((category) => category.id === product.categoryId)
+                  ?.label
+              }
               onView={() => {
                 setSelectedProduct(product);
                 setDetailQuantity(1);
@@ -199,7 +232,7 @@ export function ProductShowcase({
             to="/shop"
             className="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-300 px-5 text-sm font-semibold text-slate-700 transition-colors hover:border-emerald-700 hover:text-emerald-800"
           >
-            Browse all {products.length} products
+            Browse all {catalogProducts.length} products
           </Link>
         </div>
       ) : null}
@@ -229,7 +262,9 @@ export function ProductShowcase({
                   </DialogDescription>
                 </DialogHeader>
                 <p className="mt-5 font-semibold text-primary">
-                  {selectedProduct.price === undefined
+                  {selectedProduct.showPrice === false ||
+                  selectedProduct.contactForPrice ||
+                  selectedProduct.price === undefined
                     ? "Price on request"
                     : `${formatPrice(selectedProduct.price)}${selectedProduct.priceUnit ? ` / ${selectedProduct.priceUnit}` : ""}`}
                 </p>

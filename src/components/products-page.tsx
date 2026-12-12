@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpDown, ChevronDown, Filter, Search, SlidersHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
-import { brands, getProductCategoryLabel, products, type Product } from "@/data/site";
 import {
-  getShoppingCategoryProducts,
-  shoppingCategories,
-  type ShoppingCategoryId,
-} from "@/data/shopping-categories";
+  brands,
+  getProductCategoryLabel,
+  products,
+  type Product,
+  withProductDefaults,
+} from "@/data/site";
+import { getShoppingCategoryProducts, shoppingCategories } from "@/data/shopping-categories";
 import { getProductPageImage } from "@/data/product-page-media";
 import { ProductImage } from "@/components/product-image";
 import { useCart, formatPrice } from "@/components/cart-context";
@@ -27,8 +29,6 @@ const PRICE_MAX = 300_000;
 const PRODUCTS_PER_PAGE = 24;
 
 type SortOption = "featured" | "latest" | "price-asc" | "price-desc";
-type ListingCategoryId = ShoppingCategoryId | "all";
-
 function getBrandName(brandId?: string, liveBrands?: { id: string; name: string }[]) {
   return (liveBrands || brands).find((brand) => brand.id === brandId)?.name ?? brandId;
 }
@@ -102,8 +102,13 @@ function ProductTile({
           <span className="mt-1 block h-4" aria-hidden="true" />
         )}
         <p className="mt-3 text-base font-bold tracking-tight text-slate-900 sm:text-lg">
-          {product.price === undefined ? "Price on request" : formatPrice(product.price)}
-          {product.price !== undefined && product.priceUnit ? (
+          {product.showPrice === false || product.contactForPrice || product.price === undefined
+            ? "Price on request"
+            : formatPrice(product.price)}
+          {product.showPrice !== false &&
+          !product.contactForPrice &&
+          product.price !== undefined &&
+          product.priceUnit ? (
             <span className="ml-1 text-xs font-medium text-slate-500">/ {product.priceUnit}</span>
           ) : null}
         </p>
@@ -275,7 +280,7 @@ export function ProductsPageContent({
   categoryId = "all",
   initialBrandId,
 }: {
-  categoryId?: ListingCategoryId;
+  categoryId?: string;
   initialBrandId?: string;
 }) {
   const { addItem } = useCart();
@@ -305,32 +310,21 @@ export function ProductsPageContent({
         response.ok ? response.json() : Promise.reject(new Error("Catalog unavailable")),
       )
       .then((records: Product[]) => {
-        setLiveProducts(
-          records.map((record) => {
-            const existing = products.find((product) => product.id === record.id);
-            return existing
-              ? {
-                  ...existing,
-                  ...record,
-                  image: record.image || existing.image,
-                  alt: record.alt || existing.alt,
-                  ...(record.gallery?.length
-                    ? { gallery: record.gallery }
-                    : existing.gallery
-                      ? { gallery: existing.gallery }
-                      : {}),
-                }
-              : record;
-          }),
-        );
+        setLiveProducts(records.map(withProductDefaults));
       })
       .catch(() => setLiveProducts(products));
   }, []);
 
-  const category = shoppingCategories.find((entry) => entry.id === categoryId);
+  const shoppingCategory = shoppingCategories.find((entry) => entry.id === categoryId);
+  const catalogCategory = liveCategories?.find((entry) => entry.id === categoryId);
   const categoryProducts = useMemo(
-    () => (category ? getShoppingCategoryProducts(category.id, liveProducts) : liveProducts),
-    [category, liveProducts],
+    () =>
+      shoppingCategory
+        ? getShoppingCategoryProducts(shoppingCategory.id, liveProducts)
+        : categoryId === "all"
+          ? liveProducts
+          : liveProducts.filter((product) => product.categoryId === categoryId),
+    [categoryId, liveProducts, shoppingCategory],
   );
   const availableBrands = useMemo(() => {
     const counts = new Map<string, number>();
@@ -412,9 +406,14 @@ export function ProductsPageContent({
     />
   );
 
-  const title = category?.label ?? "Solar equipment, thoughtfully selected.";
+  const title =
+    shoppingCategory?.label ??
+    catalogCategory?.label ??
+    (categoryId === "all"
+      ? "Solar equipment, thoughtfully selected."
+      : getProductCategoryLabel(categoryId));
   const description =
-    category?.description ??
+    shoppingCategory?.description ??
     "Explore dependable solar essentials for homes and businesses. Prices are indicative; confirm current availability with our team.";
 
   return (
@@ -422,7 +421,8 @@ export function ProductsPageContent({
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         <header className="pb-7">
           <p className="text-xs font-bold tracking-[0.18em] text-emerald-800 uppercase">
-            Reinvent Energies · {category?.label ?? "Product catalogue"}
+            Reinvent Energies ·{" "}
+            {shoppingCategory?.label ?? catalogCategory?.label ?? "Product catalogue"}
           </p>
           <div className="mt-3 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">

@@ -140,7 +140,15 @@ import {
 
 export { brands, getProductCategoryLabel, productCategories, productRecords };
 
-export type Product = ProductRecord & { image: string; alt: string; gallery?: string[] };
+export type Product = ProductRecord & {
+  image: string;
+  alt: string;
+  gallery?: string[];
+  showPrice?: boolean;
+  contactForPrice?: boolean;
+  featured?: boolean;
+  status?: "published" | "draft";
+};
 
 const normalizeProductText = (value: string) =>
   value
@@ -426,6 +434,22 @@ export const products: Product[] = productRecords.map((product) => {
   const gallery = directAsset?.gallery;
   return { ...product, ...resolvedAsset, ...(gallery ? { gallery } : {}) };
 });
+
+export function withProductDefaults(product: Product): Product {
+  const existing = products.find((entry) => entry.id === product.id);
+  const categoryDefault = products.find((entry) => entry.categoryId === product.categoryId);
+  return {
+    ...existing,
+    ...product,
+    image: product.image || existing?.image || categoryDefault?.image || products[0]?.image || "",
+    alt: product.alt || existing?.alt || `${product.name} product image`,
+    ...(product.gallery?.length
+      ? { gallery: product.gallery }
+      : existing?.gallery
+        ? { gallery: existing.gallery }
+        : {}),
+  };
+}
 
 export function getProductQuoteUrl(product: Product) {
   const brand = brands.find((entry) => entry.id === product.brandId)?.name;

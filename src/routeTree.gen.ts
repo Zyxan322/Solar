@@ -25,6 +25,7 @@ import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as ApiCatalogRouteImport } from './routes/api/catalog'
 import { Route as ApiProductsRouteImport } from './routes/api/products'
+import { Route as CategoriesCategoryIdRouteImport } from './routes/categories/$categoryId'
 import { Route as ProductsProductIdRouteImport } from './routes/products/$productId'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as ApiAdminAccountRouteImport } from './routes/api/admin/account'
@@ -117,6 +118,11 @@ const ApiProductsRoute = ApiProductsRouteImport.update({
   path: '/api/products',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CategoriesCategoryIdRoute = CategoriesCategoryIdRouteImport.update({
+  id: '/categories/$categoryId',
+  path: '/categories/$categoryId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProductsProductIdRoute = ProductsProductIdRouteImport.update({
   id: '/$productId',
   path: '/$productId',
@@ -182,6 +188,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/catalog': typeof ApiCatalogRoute
   '/api/products': typeof ApiProductsRoute
+  '/categories/$categoryId': typeof CategoriesCategoryIdRoute
   '/products/$productId': typeof ProductsProductIdRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/api/admin/account': typeof ApiAdminAccountRoute
@@ -209,6 +216,7 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/catalog': typeof ApiCatalogRoute
   '/api/products': typeof ApiProductsRoute
+  '/categories/$categoryId': typeof CategoriesCategoryIdRoute
   '/products/$productId': typeof ProductsProductIdRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/api/admin/account': typeof ApiAdminAccountRoute
@@ -237,6 +245,7 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/catalog': typeof ApiCatalogRoute
   '/api/products': typeof ApiProductsRoute
+  '/categories/$categoryId': typeof CategoriesCategoryIdRoute
   '/products/$productId': typeof ProductsProductIdRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/api/admin/account': typeof ApiAdminAccountRoute
@@ -266,6 +275,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/api/catalog'
     | '/api/products'
+    | '/categories/$categoryId'
     | '/products/$productId'
     | '/.mcp/invoke-tool/$tool'
     | '/api/admin/account'
@@ -293,6 +303,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/api/catalog'
     | '/api/products'
+    | '/categories/$categoryId'
     | '/products/$productId'
     | '/.mcp/invoke-tool/$tool'
     | '/api/admin/account'
@@ -320,6 +331,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/api/catalog'
     | '/api/products'
+    | '/categories/$categoryId'
     | '/products/$productId'
     | '/.mcp/invoke-tool/$tool'
     | '/api/admin/account'
@@ -348,6 +360,7 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiCatalogRoute: typeof ApiCatalogRoute
   ApiProductsRoute: typeof ApiProductsRoute
+  CategoriesCategoryIdRoute: typeof CategoriesCategoryIdRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiAdminAccountRoute: typeof ApiAdminAccountRoute
   ApiAdminCatalogRoute: typeof ApiAdminCatalogRoute
@@ -471,6 +484,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiProductsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/categories/$categoryId': {
+      id: '/categories/$categoryId'
+      path: '/categories/$categoryId'
+      fullPath: '/categories/$categoryId'
+      preLoaderRoute: typeof CategoriesCategoryIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/products/$productId': {
       id: '/products/$productId'
       path: '/$productId'
@@ -578,6 +598,7 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiCatalogRoute: ApiCatalogRoute,
   ApiProductsRoute: ApiProductsRoute,
+  CategoriesCategoryIdRoute: CategoriesCategoryIdRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiAdminAccountRoute: ApiAdminAccountRoute,
   ApiAdminCatalogRoute: ApiAdminCatalogRoute,

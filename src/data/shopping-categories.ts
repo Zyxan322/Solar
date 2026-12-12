@@ -58,7 +58,6 @@ export function getShoppingCategoryProducts(
 export type HeaderProductCategory = {
   id: string;
   label: string;
-  href: (typeof shoppingCategories)[number]["href"] | "/products";
   companies: {
     id: string;
     name: string;
@@ -66,15 +65,19 @@ export type HeaderProductCategory = {
   }[];
 };
 
-export function getHeaderProductCategories(productList: Product[]): HeaderProductCategory[] {
+export function getHeaderProductCategories(
+  productList: Product[],
+  catalogCategories?: { id: string; label: string }[],
+  catalogBrands?: { id: string; name: string }[],
+): HeaderProductCategory[] {
+  const categoriesToShow = catalogCategories ?? productCategories;
   const categories = [
     ...shoppingCategories.map((category) => ({
       id: category.id,
       label: category.label,
-      href: category.href,
       productCategoryIds: category.productCategoryIds as readonly string[],
     })),
-    ...productCategories
+    ...categoriesToShow
       .filter(
         (category) =>
           !shoppingCategories.some((shoppingCategory) =>
@@ -84,16 +87,14 @@ export function getHeaderProductCategories(productList: Product[]): HeaderProduc
       .map((category) => ({
         id: category.id,
         label: category.label,
-        href: "/products" as const,
         productCategoryIds: [category.id],
       })),
   ];
 
-  return categories.flatMap((category) => {
+  return categories.map((category) => {
     const categoryProducts = productList.filter((product) =>
       category.productCategoryIds.some((id) => id === product.categoryId),
     );
-    if (categoryProducts.length === 0) return [];
 
     const groupedProducts = new Map<string, HeaderProductCategory["companies"][number]>();
     for (const product of categoryProducts) {
@@ -105,7 +106,9 @@ export function getHeaderProductCategories(productList: Product[]): HeaderProduc
           name:
             companyId === "unspecified"
               ? "Other products"
-              : (brands.find((brand) => brand.id === companyId)?.name ?? companyId),
+              : (catalogBrands?.find((brand) => brand.id === companyId)?.name ??
+                brands.find((brand) => brand.id === companyId)?.name ??
+                companyId),
           products: [],
         };
         groupedProducts.set(companyId, company);
@@ -113,13 +116,10 @@ export function getHeaderProductCategories(productList: Product[]): HeaderProduc
       company.products.push(product);
     }
 
-    return [
-      {
-        id: category.id,
-        label: category.label,
-        href: category.href,
-        companies: [...groupedProducts.values()].sort((a, b) => a.name.localeCompare(b.name)),
-      },
-    ];
+    return {
+      id: category.id,
+      label: category.label,
+      companies: [...groupedProducts.values()].sort((a, b) => a.name.localeCompare(b.name)),
+    };
   });
 }

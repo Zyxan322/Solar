@@ -1737,7 +1737,7 @@ export function AdminApp() {
                     checked={editor.featured || false}
                     onChange={(event) => setEditor({ ...editor, featured: event.target.checked })}
                   />
-                  Featured product
+                  Featured on homepage
                 </label>
               </section>
               {editor.id ? (
