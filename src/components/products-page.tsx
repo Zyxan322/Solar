@@ -9,7 +9,15 @@ import {
   type Product,
   withProductDefaults,
 } from "@/data/site";
-import { getShoppingCategoryProducts, shoppingCategories } from "@/data/shopping-categories";
+import {
+  getProductCategoryPriority,
+  getProductFilterCategoryId,
+  getProductFilterCategoryIdFromId,
+  getProductsForFilterCategory,
+  isAvailablePricedProduct,
+  productFilterCategories,
+  shoppingCategories,
+} from "@/data/shopping-categories";
 import { getProductPageImage } from "@/data/product-page-media";
 import { ProductImage } from "@/components/product-image";
 import { useCart, formatPrice } from "@/components/cart-context";
@@ -112,7 +120,7 @@ function ProductTile({
             <span className="ml-1 text-xs font-medium text-slate-500">/ {product.priceUnit}</span>
           ) : null}
         </p>
-        <p className="mt-1 text-xs text-slate-500">Check availability with our team</p>
+        <p className="mt-1 text-xs font-medium text-emerald-800">In stock</p>
         <div className="mt-auto grid grid-cols-1 gap-2 pt-4 min-[430px]:grid-cols-2">
           <Link
             to="/products/$productId"
@@ -317,15 +325,18 @@ export function ProductsPageContent({
 
   const shoppingCategory = shoppingCategories.find((entry) => entry.id === categoryId);
   const catalogCategory = liveCategories?.find((entry) => entry.id === categoryId);
-  const categoryProducts = useMemo(
-    () =>
-      shoppingCategory
-        ? getShoppingCategoryProducts(shoppingCategory.id, liveProducts)
-        : categoryId === "all"
-          ? liveProducts
-          : liveProducts.filter((product) => product.categoryId === categoryId),
-    [categoryId, liveProducts, shoppingCategory],
+  const availableProducts = useMemo(
+    () => liveProducts.filter(isAvailablePricedProduct),
+    [liveProducts],
   );
+  const categoryProducts = useMemo(() => {
+    const filterCategoryId = getProductFilterCategoryIdFromId(categoryId);
+    return filterCategoryId
+      ? getProductsForFilterCategory(filterCategoryId, availableProducts)
+      : categoryId === "all"
+        ? availableProducts
+        : availableProducts.filter((product) => product.categoryId === categoryId);
+  }, [availableProducts, categoryId]);
   const availableBrands = useMemo(() => {
     const counts = new Map<string, number>();
     for (const product of categoryProducts) {
@@ -357,23 +368,28 @@ export function ProductsPageContent({
       return matchesBrand && matchesPrice && (!query || searchText.includes(query));
     });
 
-    if (sort === "latest") {
-      filtered.sort(
-        (a, b) =>
+    filtered.sort((a, b) => {
+      const categoryPriority =
+        categoryId === "all" ? getProductCategoryPriority(a) - getProductCategoryPriority(b) : 0;
+      if (categoryPriority) return categoryPriority;
+      if (categoryId === "all") {
+        const featuredPriority = Number(Boolean(b.featured)) - Number(Boolean(a.featured));
+        if (featuredPriority) return featuredPriority;
+      }
+      if (sort === "latest") {
+        return (
           products.findIndex((product) => product.id === b.id) -
-          products.findIndex((product) => product.id === a.id),
+          products.findIndex((product) => product.id === a.id)
+        );
+      }
+      if (sort === "price-asc") return (a.price ?? Infinity) - (b.price ?? Infinity);
+      if (sort === "price-desc") return (b.price ?? -Infinity) - (a.price ?? -Infinity);
+      return (
+        Number(Boolean(b.featured)) - Number(Boolean(a.featured)) || (b.price ?? 0) - (a.price ?? 0)
       );
-    } else if (sort === "price-asc") {
-      filtered.sort(
-        (a, b) => (a.price ?? Number.POSITIVE_INFINITY) - (b.price ?? Number.POSITIVE_INFINITY),
-      );
-    } else if (sort === "price-desc") {
-      filtered.sort(
-        (a, b) => (b.price ?? Number.NEGATIVE_INFINITY) - (a.price ?? Number.NEGATIVE_INFINITY),
-      );
-    }
+    });
     return filtered;
-  }, [categoryProducts, hasPriceFilter, priceRange, search, selectedBrands, sort]);
+  }, [categoryId, categoryProducts, hasPriceFilter, priceRange, search, selectedBrands, sort]);
   const pageCount = Math.max(1, Math.ceil(filteredProducts.length / PRODUCTS_PER_PAGE));
   const safePage = Math.min(currentPage, pageCount);
   const pageProducts = filteredProducts.slice(
@@ -414,7 +430,7 @@ export function ProductsPageContent({
       : getProductCategoryLabel(categoryId));
   const description =
     shoppingCategory?.description ??
-    "Explore dependable solar essentials for homes and businesses. Prices are indicative; confirm current availability with our team.";
+    "Browse in-stock solar essentials for homes and businesses with current PKR prices.";
 
   return (
     <main className="min-h-screen bg-slate-50 pb-20 pt-28 text-slate-900 sm:pt-32">
@@ -459,6 +475,52 @@ export function ProductsPageContent({
             </label>
           </div>
         </header>
+
+        <nav
+          aria-label="Filter products by category"
+          className="mb-5 flex gap-1 overflow-x-auto rounded-full border border-slate-200 bg-white p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          <Link
+            to="/products"
+            aria-current={categoryId === "all" ? "page" : undefined}
+            className={`inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-medium ${
+              categoryId === "all"
+                ? "bg-emerald-800 text-white"
+                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+            }`}
+          >
+            All Products{" "}
+            <span className="ml-2 text-xs tabular-nums">{availableProducts.length}</span>
+          </Link>
+          {productFilterCategories
+            .filter((category) =>
+              availableProducts.some(
+                (product) => getProductFilterCategoryId(product) === category.id,
+              ),
+            )
+            .map((category) => {
+              const isSelected = getProductFilterCategoryIdFromId(categoryId) === category.id;
+              const count = availableProducts.filter(
+                (product) => getProductFilterCategoryId(product) === category.id,
+              ).length;
+              return (
+                <Link
+                  key={category.id}
+                  to="/categories/$categoryId"
+                  params={{ categoryId: category.id }}
+                  aria-current={isSelected ? "page" : undefined}
+                  className={`inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-medium ${
+                    isSelected
+                      ? "bg-emerald-800 text-white"
+                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  }`}
+                >
+                  {category.label}
+                  <span className="ml-2 text-xs tabular-nums">{count}</span>
+                </Link>
+              );
+            })}
+        </nav>
 
         <div className="flex items-center justify-between gap-3 border-y border-slate-200 py-3.5">
           <p className="text-sm font-semibold text-slate-800">

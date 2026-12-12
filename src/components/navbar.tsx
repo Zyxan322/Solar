@@ -25,8 +25,8 @@ export function Navbar() {
   const [liveProducts, setLiveProducts] = useState(products);
   const closeTimer = useRef<number | null>(null);
   const headerCategories = useMemo(
-    () => getHeaderProductCategories(liveProducts, catalog?.categories, catalog?.brands),
-    [catalog?.brands, catalog?.categories, liveProducts],
+    () => getHeaderProductCategories(liveProducts, catalog?.brands),
+    [catalog?.brands, liveProducts],
   );
   const headerNavigation = navigation.filter((item) => item.label !== "Shop");
 
