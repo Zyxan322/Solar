@@ -9,7 +9,9 @@ export const Route = createFileRoute("/api/catalog")({
         return Response.json(
           {
             brands: store.brands.filter((brand) => brand.status === "active"),
-            categories: store.categories.filter((category) => category.status === "active"),
+            categories: store.categories.filter(
+              (category) => category.status === "active" || category.status === "published",
+            ),
             settings: store.settings,
           },
           { headers: { "cache-control": "no-store" } },

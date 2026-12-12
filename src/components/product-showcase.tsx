@@ -15,9 +15,9 @@ import {
   getProductCategoryPriority,
   getProductFilterCategoryId,
   getProductsForFilterCategory,
+  getVisibleProductCategories,
   isAvailablePricedProduct,
   isActiveDealProduct,
-  productFilterCategories,
 } from "@/data/shopping-categories";
 
 export function ProductShowcase({
@@ -37,21 +37,20 @@ export function ProductShowcase({
   const { addItem } = useCart();
   const publicCatalog = usePublicCatalog();
   const isGrid = layout === "grid";
-  const availableProducts = catalogProducts
-    .filter(isAvailablePricedProduct)
-    .sort(
-      (a, b) =>
-        getProductCategoryPriority(a) - getProductCategoryPriority(b) ||
-        Number(Boolean(b.featured)) - Number(Boolean(a.featured)) ||
-        (b.price ?? 0) - (a.price ?? 0),
-    );
+  const inStockProducts = catalogProducts.filter(isAvailablePricedProduct);
+  const visibleCategories = getVisibleProductCategories(inStockProducts, publicCatalog?.categories);
+  const availableProducts = inStockProducts.sort(
+    (a, b) =>
+      getProductCategoryPriority(a, visibleCategories) -
+        getProductCategoryPriority(b, visibleCategories) ||
+      Number(Boolean(b.featured)) - Number(Boolean(a.featured)) ||
+      (b.price ?? 0) - (a.price ?? 0),
+  );
   const activeDeals = availableProducts.filter(isActiveDealProduct);
   const categories = [
     { id: "all", label: "All Products" },
     ...(activeDeals.length ? [{ id: "deals", label: "Deals" }] : []),
-    ...productFilterCategories.filter((category) =>
-      availableProducts.some((product) => getProductFilterCategoryId(product) === category.id),
-    ),
+    ...visibleCategories,
   ];
 
   useEffect(() => {
@@ -70,7 +69,7 @@ export function ProductShowcase({
   const visibleProducts =
     selectedCategory === "deals"
       ? activeDeals
-      : getProductsForFilterCategory(selectedCategory, availableProducts);
+      : getProductsForFilterCategory(selectedCategory, availableProducts, visibleCategories);
   const pageSize = 24;
   const pageCount = Math.max(1, Math.ceil(visibleProducts.length / pageSize));
   const pageProducts = visibleProducts.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -142,7 +141,8 @@ export function ProductShowcase({
                 category.id === "all"
                   ? availableProducts.length
                   : availableProducts.filter(
-                      (product) => getProductFilterCategoryId(product) === category.id,
+                      (product) =>
+                        getProductFilterCategoryId(product, visibleCategories) === category.id,
                     ).length;
               const isSelected = selectedCategory === category.id;
 
@@ -187,7 +187,9 @@ export function ProductShowcase({
       >
         {pageProducts.map((product, i) => {
           const categoryLabel = publicCatalog?.categories.find(
-            (category) => category.id === product.categoryId,
+            (category) =>
+              getProductFilterCategoryId(product, visibleCategories) ===
+              (category.slug?.trim() || category.id.trim()),
           )?.label;
 
           return (
