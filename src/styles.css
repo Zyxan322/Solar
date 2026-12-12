@@ -374,6 +374,31 @@
   }
 }
 
+.deals-nav-link::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 25%,
+    rgb(255 255 255 / 28%) 48%,
+    transparent 68%
+  );
+  content: "";
+  pointer-events: none;
+  transform: translateX(-150%) skewX(-18deg);
+}
+
+.deals-nav-link:hover::after,
+.deals-nav-link:focus-visible::after {
+  animation: deals-sheen 750ms ease-out;
+}
+
+@keyframes deals-sheen {
+  to {
+    transform: translateX(150%) skewX(-18deg);
+  }
+}
+
 /* ---------- dark section theme (green-charcoal) ---------- */
 
 .section-dark {

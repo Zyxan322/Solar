@@ -190,19 +190,19 @@ export function Navbar() {
                           </li>
                         ))
                       : null}
+                    {item.label === "Home" && activeDeals.length ? (
+                      <li>
+                        <Link
+                          to="/categories/$categoryId"
+                          params={{ categoryId: "deals" }}
+                          className="deals-nav-link nav-link relative isolate inline-flex items-center gap-1 overflow-hidden whitespace-nowrap rounded-md px-2.5 py-1.5 font-bold text-rose-200 ring-1 ring-rose-300/20 transition-colors duration-250 hover:bg-rose-400/20 hover:text-white focus-visible:bg-rose-400/20 focus-visible:text-white"
+                        >
+                          Deals
+                        </Link>
+                      </li>
+                    ) : null}
                   </Fragment>
                 ))}
-                {activeDeals.length ? (
-                  <li>
-                    <Link
-                      to="/categories/$categoryId"
-                      params={{ categoryId: "deals" }}
-                      className="nav-link inline-flex items-center gap-1 font-semibold text-rose-300 transition-colors duration-250 hover:text-rose-200"
-                    >
-                      Deals
-                    </Link>
-                  </li>
-                ) : null}
               </ul>
               <div
                 id="category-mega-menu"
