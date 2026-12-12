@@ -147,7 +147,10 @@ export type Product = ProductRecord & {
   showPrice?: boolean;
   contactForPrice?: boolean;
   featured?: boolean;
-  status?: "published" | "draft";
+  status?: "published" | "draft" | "unavailable";
+  stock?: number;
+  inStock?: boolean;
+  availability?: string;
 };
 
 const normalizeProductText = (value: string) =>

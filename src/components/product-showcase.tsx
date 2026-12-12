@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
 import { Minus, Plus } from "lucide-react";
-import { productCategories, products, type Product, withProductDefaults } from "@/data/site";
+import { products, type Product, withProductDefaults } from "@/data/site";
 import { useCart, formatPrice } from "./cart-context";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
@@ -10,30 +9,44 @@ import { SectionHeading } from "./ui/section-heading";
 import { Reveal } from "./ui/reveal";
 import { ProductCard } from "./product-card";
 import { usePublicCatalog } from "@/hooks/use-public-catalog";
+import {
+  getProductCategoryPriority,
+  getProductFilterCategoryId,
+  getProductsForFilterCategory,
+  isAvailablePricedProduct,
+  productFilterCategories,
+} from "@/data/shopping-categories";
 
 export function ProductShowcase({
   layout = "grid",
-  featuredLimit,
   showCategoryFilters = true,
 }: {
   layout?: "carousel" | "grid";
-  featuredLimit?: number;
   showCategoryFilters?: boolean;
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [catalogProducts, setCatalogProducts] =
     useState<(Product & { featured?: boolean })[]>(products);
-  const [catalogLoaded, setCatalogLoaded] = useState(false);
   const [detailQuantity, setDetailQuantity] = useState(1);
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
   const { addItem } = useCart();
   const publicCatalog = usePublicCatalog();
   const isGrid = layout === "grid";
+  const availableProducts = catalogProducts
+    .filter(isAvailablePricedProduct)
+    .sort(
+      (a, b) =>
+        getProductCategoryPriority(a) - getProductCategoryPriority(b) ||
+        Number(Boolean(b.featured)) - Number(Boolean(a.featured)) ||
+        (b.price ?? 0) - (a.price ?? 0),
+    );
   const categories = [
     { id: "all", label: "All Products" },
-    ...(publicCatalog?.categories ?? productCategories),
+    ...productFilterCategories.filter((category) =>
+      availableProducts.some((product) => getProductFilterCategoryId(product) === category.id),
+    ),
   ];
 
   useEffect(() => {
@@ -43,36 +56,16 @@ export function ProductShowcase({
       )
       .then((records: (Product & { featured?: boolean })[]) => {
         setCatalogProducts(records.map(withProductDefaults));
-        setCatalogLoaded(true);
       })
       .catch(() => {
         toast.error("Unable to load the latest products. Showing the saved catalogue instead.");
       });
   }, []);
 
-  const visibleProducts =
-    selectedCategory === "all"
-      ? catalogProducts
-      : catalogProducts.filter((product) => product.categoryId === selectedCategory);
+  const visibleProducts = getProductsForFilterCategory(selectedCategory, availableProducts);
   const pageSize = 24;
   const pageCount = Math.max(1, Math.ceil(visibleProducts.length / pageSize));
-  const categoryHighlights = productCategories.flatMap((category) => {
-    const product =
-      visibleProducts.find((entry) => entry.categoryId === category.id && entry.brandId) ??
-      visibleProducts.find((entry) => entry.categoryId === category.id);
-    return product ? [product] : [];
-  });
-  const highlightedIds = new Set(categoryHighlights.map((product) => product.id));
-  const featuredProducts = catalogLoaded
-    ? visibleProducts.filter((product) => product.featured)
-    : [
-        ...categoryHighlights,
-        ...visibleProducts.filter((product) => !highlightedIds.has(product.id)),
-      ];
-  const pageProducts =
-    featuredLimit === undefined
-      ? visibleProducts.slice((currentPage - 1) * pageSize, currentPage * pageSize)
-      : featuredProducts.slice(0, featuredLimit);
+  const pageProducts = visibleProducts.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   useEffect(() => {
     trackRef.current?.scrollTo({ left: 0 });
@@ -98,7 +91,7 @@ export function ProductShowcase({
             className="[&_h2]:text-slate-900 [&_p]:text-slate-600 [&_span.inline-flex]:border-slate-200 [&_span.inline-flex]:bg-slate-50 [&_span.inline-flex]:text-emerald-700"
             eyebrow="Solar Product Showcase"
             title="Engineered for Better Energy"
-            subtitle="Every component we supply is selected for output, durability and serviceability in Pakistani conditions. Displayed PKR prices are indicative and may vary with specifications and availability."
+            subtitle="Every component we supply is selected for output, durability and serviceability in Pakistani conditions. Browse in-stock products with current PKR prices."
           />
           {!isGrid ? (
             <div className="flex gap-2">
@@ -133,8 +126,10 @@ export function ProductShowcase({
             {categories.map((category) => {
               const count =
                 category.id === "all"
-                  ? catalogProducts.length
-                  : catalogProducts.filter((product) => product.categoryId === category.id).length;
+                  ? availableProducts.length
+                  : availableProducts.filter(
+                      (product) => getProductFilterCategoryId(product) === category.id,
+                    ).length;
               const isSelected = selectedCategory === category.id;
 
               return (
@@ -176,31 +171,34 @@ export function ProductShowcase({
             : "mt-14 flex snap-x snap-mandatory gap-6 overflow-x-auto scroll-smooth px-5 pb-6 [scrollbar-width:none] lg:px-8 [&::-webkit-scrollbar]:hidden"
         }
       >
-        {pageProducts.map((product, i) => (
-          <Reveal
-            key={product.id}
-            delay={isGrid ? (i % 5) * 45 : i * 90}
-            className={isGrid ? "h-full" : "w-[82vw] shrink-0 snap-start sm:w-[420px]"}
-          >
-            <ProductCard
-              product={product}
-              categoryLabel={
-                publicCatalog?.categories.find((category) => category.id === product.categoryId)
-                  ?.label
-              }
-              onView={() => {
-                setSelectedProduct(product);
-                setDetailQuantity(1);
-              }}
-              onAdd={() => {
-                addItem(product);
-                toast.success("Added to cart");
-              }}
-            />
-          </Reveal>
-        ))}
+        {pageProducts.map((product, i) => {
+          const categoryLabel = publicCatalog?.categories.find(
+            (category) => category.id === product.categoryId,
+          )?.label;
+
+          return (
+            <Reveal
+              key={product.id}
+              delay={isGrid ? (i % 5) * 45 : i * 90}
+              className={isGrid ? "h-full" : "w-[82vw] shrink-0 snap-start sm:w-[420px]"}
+            >
+              <ProductCard
+                product={product}
+                {...(categoryLabel ? { categoryLabel } : {})}
+                onView={() => {
+                  setSelectedProduct(product);
+                  setDetailQuantity(1);
+                }}
+                onAdd={() => {
+                  addItem(product);
+                  toast.success("Added to cart");
+                }}
+              />
+            </Reveal>
+          );
+        })}
       </div>
-      {featuredLimit === undefined && pageCount > 1 ? (
+      {pageCount > 1 ? (
         <nav
           aria-label="Product pages"
           className="mx-auto mt-6 flex max-w-7xl items-center justify-center gap-4 px-5 lg:px-8"
@@ -225,16 +223,6 @@ export function ProductShowcase({
             Next
           </button>
         </nav>
-      ) : null}
-      {featuredLimit !== undefined ? (
-        <div className="mx-auto mt-5 flex max-w-7xl justify-center px-5 lg:px-8">
-          <Link
-            to="/shop"
-            className="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-300 px-5 text-sm font-semibold text-slate-700 transition-colors hover:border-emerald-700 hover:text-emerald-800"
-          >
-            Browse all {catalogProducts.length} products
-          </Link>
-        </div>
       ) : null}
       <Dialog
         open={selectedProduct !== null}
