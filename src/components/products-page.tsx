@@ -11,12 +11,11 @@ import {
 } from "@/data/site";
 import {
   getProductCategoryPriority,
-  getProductFilterCategoryId,
   getProductFilterCategoryIdFromId,
   getProductsForFilterCategory,
+  getVisibleProductCategories,
   isAvailablePricedProduct,
   isActiveDealProduct,
-  productFilterCategories,
   shoppingCategories,
 } from "@/data/shopping-categories";
 import { getProductPageImage } from "@/data/product-page-media";
@@ -319,11 +318,18 @@ export function ProductsPageContent({
       .catch(() => setLiveProducts(products));
   }, []);
 
-  const shoppingCategory = shoppingCategories.find((entry) => entry.id === categoryId);
-  const catalogCategory = liveCategories?.find((entry) => entry.id === categoryId);
   const availableProducts = useMemo(
     () => liveProducts.filter(isAvailablePricedProduct),
     [liveProducts],
+  );
+  const visibleCategories = useMemo(
+    () => getVisibleProductCategories(availableProducts, liveCategories),
+    [availableProducts, liveCategories],
+  );
+  const shoppingCategory = shoppingCategories.find((entry) => entry.id === categoryId);
+  const selectedCategoryId = getProductFilterCategoryIdFromId(categoryId, visibleCategories);
+  const catalogCategory = visibleCategories.find(
+    (entry) => (entry.slug?.trim() || entry.id.trim()) === selectedCategoryId,
   );
   const activeDeals = useMemo(
     () => availableProducts.filter(isActiveDealProduct),
@@ -331,13 +337,12 @@ export function ProductsPageContent({
   );
   const categoryProducts = useMemo(() => {
     if (categoryId === "deals") return activeDeals;
-    const filterCategoryId = getProductFilterCategoryIdFromId(categoryId);
-    return filterCategoryId
-      ? getProductsForFilterCategory(filterCategoryId, availableProducts)
+    return selectedCategoryId
+      ? getProductsForFilterCategory(selectedCategoryId, availableProducts, visibleCategories)
       : categoryId === "all"
         ? availableProducts
         : availableProducts.filter((product) => product.categoryId === categoryId);
-  }, [activeDeals, availableProducts, categoryId]);
+  }, [activeDeals, availableProducts, categoryId, selectedCategoryId, visibleCategories]);
   const availableBrands = useMemo(() => {
     const counts = new Map<string, number>();
     for (const product of categoryProducts) {
@@ -372,7 +377,10 @@ export function ProductsPageContent({
 
     filtered.sort((a, b) => {
       const categoryPriority =
-        categoryId === "all" ? getProductCategoryPriority(a) - getProductCategoryPriority(b) : 0;
+        categoryId === "all"
+          ? getProductCategoryPriority(a, visibleCategories) -
+            getProductCategoryPriority(b, visibleCategories)
+          : 0;
       if (categoryPriority) return categoryPriority;
       if (categoryId === "all") {
         const featuredPriority = Number(Boolean(b.featured)) - Number(Boolean(a.featured));
@@ -393,7 +401,16 @@ export function ProductsPageContent({
       );
     });
     return filtered;
-  }, [categoryId, categoryProducts, hasPriceFilter, priceRange, search, selectedBrands, sort]);
+  }, [
+    categoryId,
+    categoryProducts,
+    hasPriceFilter,
+    priceRange,
+    search,
+    selectedBrands,
+    sort,
+    visibleCategories,
+  ]);
   const pageCount = Math.max(1, Math.ceil(filteredProducts.length / PRODUCTS_PER_PAGE));
   const safePage = Math.min(currentPage, pageCount);
   const pageProducts = filteredProducts.slice(
@@ -427,8 +444,8 @@ export function ProductsPageContent({
   );
 
   const title =
-    shoppingCategory?.label ??
     catalogCategory?.label ??
+    shoppingCategory?.label ??
     (categoryId === "deals"
       ? "Deals"
       : categoryId === "all"
@@ -516,34 +533,31 @@ export function ProductsPageContent({
               Deals <span className="ml-2 text-xs tabular-nums">{activeDeals.length}</span>
             </Link>
           ) : null}
-          {productFilterCategories
-            .filter((category) =>
-              availableProducts.some(
-                (product) => getProductFilterCategoryId(product) === category.id,
-              ),
-            )
-            .map((category) => {
-              const isSelected = getProductFilterCategoryIdFromId(categoryId) === category.id;
-              const count = availableProducts.filter(
-                (product) => getProductFilterCategoryId(product) === category.id,
-              ).length;
-              return (
-                <Link
-                  key={category.id}
-                  to="/categories/$categoryId"
-                  params={{ categoryId: category.id }}
-                  aria-current={isSelected ? "page" : undefined}
-                  className={`inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-medium ${
-                    isSelected
-                      ? "bg-emerald-800 text-white"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                  }`}
-                >
-                  {category.label}
-                  <span className="ml-2 text-xs tabular-nums">{count}</span>
-                </Link>
-              );
-            })}
+          {visibleCategories.map((category) => {
+            const routeId = category.slug?.trim() || category.id.trim();
+            const isSelected = selectedCategoryId === routeId;
+            const count = getProductsForFilterCategory(
+              routeId,
+              availableProducts,
+              visibleCategories,
+            ).length;
+            return (
+              <Link
+                key={routeId}
+                to="/categories/$categoryId"
+                params={{ categoryId: routeId }}
+                aria-current={isSelected ? "page" : undefined}
+                className={`inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-medium ${
+                  isSelected
+                    ? "bg-emerald-800 text-white"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                }`}
+              >
+                {category.label}
+                <span className="ml-2 text-xs tabular-nums">{count}</span>
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="flex items-center justify-between gap-3 border-y border-slate-200 py-3.5">

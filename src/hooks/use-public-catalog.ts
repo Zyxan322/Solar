@@ -27,7 +27,12 @@ export type PublicCatalog = {
     logo?: string;
     website?: string;
   }[];
-  categories: { id: string; label: string; status: "active" | "draft" }[];
+  categories: {
+    id: string;
+    label: string;
+    slug?: string;
+    status: "active" | "draft" | "published";
+  }[];
   settings: PublicSettings;
 };
 

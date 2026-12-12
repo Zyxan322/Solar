@@ -52,7 +52,12 @@ type Store = {
     logo?: string;
     website?: string;
   }[];
-  categories: { id: string; label: string; status: "active" | "draft" }[];
+  categories: {
+    id: string;
+    label: string;
+    slug?: string;
+    status: "active" | "draft" | "published";
+  }[];
   activity: { id: string; actor: string; action: string; createdAt: string }[];
   settings: {
     companyName: string;

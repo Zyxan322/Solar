@@ -70,10 +70,51 @@ export type ShoppingCategoryId = (typeof shoppingCategories)[number]["id"];
 
 export const productFilterCategories = shoppingCategories.map(({ id, label }) => ({ id, label }));
 
-export function getProductFilterCategoryIdFromId(value: string) {
-  const categoryId = value.toLowerCase().replace(/[_\s]+/g, "-");
+export type CatalogProductCategory = {
+  id: string;
+  label: string;
+  slug?: string;
+  status?: string;
+};
+
+function normalizeCategoryValue(value: string) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[_\s]+/g, "-");
+}
+
+function categoryValues(category: CatalogProductCategory) {
+  return [category.id, category.slug, category.label]
+    .filter((value): value is string => Boolean(value?.trim()))
+    .map(normalizeCategoryValue);
+}
+
+function matchesCategory(product: Product, category: CatalogProductCategory) {
+  const productCategory = normalizeCategoryValue(product.categoryId);
+  if (categoryValues(category).includes(productCategory)) return true;
+  const productAlias = getProductFilterCategoryIdFromId(product.categoryId);
+  const categoryAlias = getProductFilterCategoryIdFromId(category.id);
+  return productAlias !== undefined && productAlias === categoryAlias;
+}
+
+function getCategoryRouteId(category: CatalogProductCategory) {
+  return category.slug?.trim() || category.id.trim();
+}
+
+export function getProductFilterCategoryIdFromId(
+  value: string,
+  categories: CatalogProductCategory[] = productFilterCategories,
+) {
+  const categoryId = normalizeCategoryValue(value);
+  const matchedCategory = categories.find((category) =>
+    categoryValues(category).includes(categoryId),
+  );
+  if (matchedCategory) return getCategoryRouteId(matchedCategory);
+
   if (categoryId.includes("solar-panel")) return "solar-panels";
   if (categoryId.includes("inverter") || /on-grid|off-grid/.test(categoryId)) return "inverters";
+  if (categoryId.includes("vfd") || categoryId.includes("variable-frequency")) return "vfds";
   if (
     categoryId.includes("lithium") ||
     categoryId.includes("battery") ||
@@ -96,15 +137,21 @@ export function getProductFilterCategoryIdFromId(value: string) {
   return undefined;
 }
 
-export function getProductFilterCategoryId(product: Product) {
-  return getProductFilterCategoryIdFromId(product.categoryId);
+export function getProductFilterCategoryId(
+  product: Product,
+  categories: CatalogProductCategory[] = productFilterCategories,
+) {
+  const matchedCategory = categories.find((category) => matchesCategory(product, category));
+  return matchedCategory
+    ? getCategoryRouteId(matchedCategory)
+    : getProductFilterCategoryIdFromId(product.categoryId, categories);
 }
 
 export function isAvailablePricedProduct(product: Product) {
   const availability = product.availability?.toLowerCase().replace(/[\s_]+/g, "-");
   const status = product.status?.toLowerCase().replace(/[\s_]+/g, "-");
   const hasStock =
-    product.stock === undefined || (Number.isFinite(product.stock) && product.stock > 0);
+    typeof product.stock === "number" && Number.isFinite(product.stock) && product.stock > 0;
   return (
     hasStock &&
     product.inStock !== false &&
@@ -114,7 +161,7 @@ export function isAvailablePricedProduct(product: Product) {
     availability !== "out-of-stock" &&
     product.price !== undefined &&
     Number.isFinite(product.price) &&
-    product.price >= 0 &&
+    product.price > 0 &&
     product.showPrice !== false &&
     !product.contactForPrice
   );
@@ -131,20 +178,38 @@ export function isActiveDealProduct(product: Product) {
   );
 }
 
-export function getProductCategoryPriority(product: Product) {
+export function getProductCategoryPriority(
+  product: Product,
+  categories: CatalogProductCategory[] = productFilterCategories,
+) {
+  const matchedCategory = categories.find((category) => matchesCategory(product, category));
+  if (matchedCategory) return getCategoryPriority(matchedCategory);
   const categoryId = getProductFilterCategoryId(product);
   if (categoryId === "solar-panels") return 0;
   if (categoryId === "inverters") return 1;
-  if (categoryId === "lithium-batteries") return 2;
-  if (categoryId === "mounting-structures") return 3;
-  if (categoryId === "breakers") return 4;
-  return categoryId === "accessories" ? 6 : 5;
+  if (categoryId === "vfds") return 2;
+  if (categoryId === "lithium-batteries") return 3;
+  if (categoryId === "mounting-structures") return 4;
+  if (categoryId === "breakers") return 5;
+  return categoryId === "accessories" ? 7 : 6;
 }
 
-export function getProductsForFilterCategory(categoryId: string, productList: Product[]) {
-  return categoryId === "all"
-    ? productList
-    : productList.filter((product) => getProductFilterCategoryId(product) === categoryId);
+export function getProductsForFilterCategory(
+  categoryId: string,
+  productList: Product[],
+  categories: CatalogProductCategory[] = productFilterCategories,
+) {
+  if (categoryId === "all") return productList;
+  const category = categories.find((entry) =>
+    categoryValues(entry).includes(normalizeCategoryValue(categoryId)),
+  );
+  return category
+    ? productList.filter((product) => matchesCategory(product, category))
+    : productList.filter(
+        (product) =>
+          getProductFilterCategoryIdFromId(product.categoryId, categories) ===
+          getProductFilterCategoryIdFromId(categoryId, categories),
+      );
 }
 
 export function getShoppingCategoryProducts(
@@ -168,17 +233,14 @@ export type HeaderProductCategory = {
 export function getHeaderProductCategories(
   productList: Product[],
   catalogBrands?: { id: string; name: string }[],
+  catalogCategories?: CatalogProductCategory[],
 ): HeaderProductCategory[] {
-  const categories = shoppingCategories.map((category) => ({
-    id: category.id,
-    label: category.label,
-    href: category.href,
-  }));
+  const categories = getVisibleProductCategories(productList, catalogCategories);
 
   return categories.flatMap((category) => {
     const categoryProducts = productList
       .filter(isAvailablePricedProduct)
-      .filter((product) => getProductFilterCategoryId(product) === category.id);
+      .filter((product) => matchesCategory(product, category));
     if (!categoryProducts.length) return [];
 
     const groupedProducts = new Map<string, HeaderProductCategory["companies"][number]>();
@@ -203,11 +265,51 @@ export function getHeaderProductCategories(
 
     return [
       {
-        id: category.id,
+        id: getCategoryRouteId(category),
         label: category.label,
-        href: category.href,
+        href: `/categories/${getCategoryRouteId(category)}`,
         companies: [...groupedProducts.values()].sort((a, b) => a.name.localeCompare(b.name)),
       },
     ];
   });
+}
+
+export function getVisibleProductCategories(
+  productList: Product[],
+  catalogCategories?: CatalogProductCategory[],
+) {
+  const categories =
+    catalogCategories ??
+    productFilterCategories.map((category) => ({ ...category, status: "active" }));
+  return categories
+    .filter((category) => category.status === "active" || category.status === "published")
+    .filter((category) =>
+      productList.some(
+        (product) => isAvailablePricedProduct(product) && matchesCategory(product, category),
+      ),
+    )
+    .sort(
+      (a, b) => getCategoryPriority(a) - getCategoryPriority(b) || a.label.localeCompare(b.label),
+    );
+}
+
+export function getCategoryPriority(category: CatalogProductCategory) {
+  const value = normalizeCategoryValue(`${category.id} ${category.slug ?? ""} ${category.label}`);
+  if (value.includes("solar-panel")) return 0;
+  if (value.includes("inverter")) return 1;
+  if (value.includes("vfd") || value.includes("variable-frequency")) return 2;
+  if (value.includes("lithium") || value.includes("battery") || value.includes("energy-storage")) {
+    return 3;
+  }
+  if (value.includes("mounting") || value.includes("structure")) return 4;
+  if (
+    value.includes("breaker") ||
+    value.includes("protection") ||
+    value.includes("circuit-breaker") ||
+    value.includes("spd")
+  ) {
+    return 5;
+  }
+  if (value.includes("accessor")) return 7;
+  return 6;
 }
