@@ -2,8 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { navigation, company, products, withProductDefaults, type Product } from "@/data/site";
-import { getHeaderProductCategories } from "@/data/shopping-categories";
-import { formatPrice } from "./cart-context";
+import { getHeaderProductCategories, isActiveDealProduct } from "@/data/shopping-categories";
 import { ProductImage } from "./product-image";
 import { MagneticButton } from "./ui/magnetic-button";
 import { CartDrawer } from "./cart-drawer";
@@ -28,6 +27,7 @@ export function Navbar() {
     () => getHeaderProductCategories(liveProducts, catalog?.brands),
     [catalog?.brands, liveProducts],
   );
+  const activeDeals = liveProducts.filter(isActiveDealProduct);
   const headerNavigation = navigation.filter((item) => item.label !== "Shop");
 
   useEffect(() => {
@@ -192,6 +192,17 @@ export function Navbar() {
                       : null}
                   </Fragment>
                 ))}
+                {activeDeals.length ? (
+                  <li>
+                    <Link
+                      to="/categories/$categoryId"
+                      params={{ categoryId: "deals" }}
+                      className="nav-link inline-flex items-center gap-1 font-semibold text-rose-300 transition-colors duration-250 hover:text-rose-200"
+                    >
+                      Deals
+                    </Link>
+                  </li>
+                ) : null}
               </ul>
               <div
                 id="category-mega-menu"
@@ -502,6 +513,18 @@ export function Navbar() {
                 : null}
             </Fragment>
           ))}
+          {activeDeals.length ? (
+            <li className="border-b border-border/60">
+              <Link
+                to="/categories/$categoryId"
+                params={{ categoryId: "deals" }}
+                onClick={() => setOpen(false)}
+                className="block py-4 font-display text-2xl font-semibold text-rose-300 transition-colors hover:text-rose-200"
+              >
+                Deals
+              </Link>
+            </li>
+          ) : null}
         </ul>
         <div className="px-8 pb-12 pt-6">
           <MagneticButton href="/contact" className="w-full" onClick={() => setOpen(false)}>

@@ -1,5 +1,5 @@
-import { formatPrice } from "./cart-context";
 import { getProductCategoryLabel, type Product } from "@/data/site";
+import { ProductPricing } from "./deal-pricing";
 
 type Props = {
   product: Product;
@@ -9,9 +9,6 @@ type Props = {
 };
 
 export function ProductCard({ product, categoryLabel, onView, onAdd }: Props) {
-  const priceOnRequest =
-    product.showPrice === false || product.contactForPrice || product.price === undefined;
-
   return (
     <article className="glass group flex h-full flex-col overflow-hidden rounded-2xl border border-border/70 bg-background shadow-sm transition-[transform,box-shadow,border-color] duration-300 ease-out hover:-translate-y-1 hover:border-primary/35 hover:shadow-[var(--shadow-elegant)]">
       <div className="relative aspect-[4/3] overflow-hidden border-b border-border/60 bg-card/50 p-3 sm:p-4">
@@ -31,14 +28,9 @@ export function ProductCard({ product, categoryLabel, onView, onAdd }: Props) {
         <h3 className="line-clamp-3 min-h-[3.75rem] font-display text-base leading-snug font-semibold sm:text-[17px]">
           {product.name}
         </h3>
-        {priceOnRequest ? (
-          <p className="mt-2 text-sm font-semibold text-primary">Price on request</p>
-        ) : product.price !== undefined ? (
-          <p className="mt-2 text-sm font-semibold text-primary">
-            {formatPrice(product.price)}
-            {product.priceUnit ? ` / ${product.priceUnit}` : ""}
-          </p>
-        ) : null}
+        <div className="mt-2">
+          <ProductPricing product={product} />
+        </div>
         <p className="mt-2 line-clamp-2 min-h-10 text-xs leading-relaxed text-muted-foreground sm:text-sm">
           {product.summary}
         </p>

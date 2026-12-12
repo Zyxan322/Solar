@@ -5,7 +5,8 @@ import { getProductCategoryLabel } from "@/data/catalog";
 export const Route = createFileRoute("/categories/$categoryId")({
   component: CategoryPage,
   head: ({ params }) => {
-    const categoryLabel = getProductCategoryLabel(params.categoryId);
+    const categoryLabel =
+      params.categoryId === "deals" ? "Deals" : getProductCategoryLabel(params.categoryId);
     const title = `${categoryLabel} | Reinvent Energies`;
     const description = `Browse ${categoryLabel} products available from Reinvent Energies in Pakistan.`;
     return {

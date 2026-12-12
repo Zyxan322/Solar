@@ -144,6 +144,9 @@ export type Product = ProductRecord & {
   image: string;
   alt: string;
   gallery?: string[];
+  isDeal?: boolean;
+  dealPrice?: number;
+  dealBadge?: string;
   showPrice?: boolean;
   contactForPrice?: boolean;
   featured?: boolean;
