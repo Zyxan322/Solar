@@ -182,7 +182,9 @@ function ProductDetailsPage() {
                 ) : null}
               </dl>
             ) : null}
-            <p className="mt-5 max-w-xl leading-relaxed text-slate-600">{product.summary}</p>
+            <p className="mt-5 max-w-xl leading-relaxed text-slate-600">
+              {selectedVariant?.description || product.description || product.summary}
+            </p>
 
             <ProductOptionsPicker
               groups={product.optionGroups}

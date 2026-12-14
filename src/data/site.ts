@@ -145,6 +145,7 @@ export type { ProductOptionGroup, ProductVariant } from "./product-variants";
 export type Product = ProductRecord & {
   image: string;
   alt: string;
+  description?: string;
   gallery?: string[];
   isDeal?: boolean;
   dealPrice?: number;

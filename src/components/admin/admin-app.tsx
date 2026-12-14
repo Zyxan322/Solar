@@ -12,6 +12,7 @@ import {
   Menu,
   PackagePlus,
   Plus,
+  RefreshCw,
   Search,
   Settings,
   ShoppingBag,
@@ -35,6 +36,7 @@ type Product = {
   model?: string;
   sku?: string;
   summary: string;
+  description?: string;
   specs: string[];
   specifications: Record<string, string>;
   price?: number;
@@ -139,6 +141,7 @@ export function AdminApp() {
   const [editor, setEditor] = useState<Partial<Product> | null>(null);
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [savingProduct, setSavingProduct] = useState(false);
+  const [syncingProducts, setSyncingProducts] = useState(false);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [brands, setBrands] = useState<CatalogBrand[]>([]);
@@ -464,6 +467,34 @@ export function AdminApp() {
     if (response.ok) {
       setProducts((current) => current.filter((product) => product.id !== id));
       toast.success("Product deleted");
+    }
+  };
+
+  const syncPublishedProducts = async () => {
+    setSyncingProducts(true);
+    try {
+      const response = await fetch("/api/admin/products", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "sync" }),
+      });
+      const result = (await response.json()) as {
+        products?: Product[];
+        updated?: number;
+        publishedWithStock?: number;
+        error?: string;
+      };
+      if (!response.ok || !result.products) {
+        throw new Error(result.error || "Unable to sync published products");
+      }
+      setProducts(result.products);
+      toast.success(
+        `Synced ${result.updated ?? 0} products. ${result.publishedWithStock ?? 0} published products have stock.`,
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to sync published products");
+    } finally {
+      setSyncingProducts(false);
     }
   };
 
@@ -907,6 +938,18 @@ export function AdminApp() {
                       Unpublish
                     </button>
                   </div>
+                ) : null}
+                {active === "products" ? (
+                  <button
+                    onClick={syncPublishedProducts}
+                    disabled={syncingProducts}
+                    className="h-10 rounded-lg border px-3 text-xs font-semibold disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`mr-2 inline h-4 w-4 ${syncingProducts ? "animate-spin" : ""}`}
+                    />
+                    {syncingProducts ? "Syncing..." : "Sync published"}
+                  </button>
                 ) : null}
                 <button
                   onClick={exportCsv}
@@ -1711,6 +1754,15 @@ export function AdminApp() {
                     className="mt-2 w-full resize-y rounded-lg border px-3 py-2"
                   />
                 </label>
+                <label className="sm:col-span-2 text-sm font-medium">
+                  Product description
+                  <textarea
+                    rows={4}
+                    value={editor.description || ""}
+                    onChange={(event) => setEditor({ ...editor, description: event.target.value })}
+                    className="mt-2 w-full resize-y rounded-lg border px-3 py-2"
+                  />
+                </label>
               </section>
               <section className="grid gap-4 border-t pt-6 sm:grid-cols-3">
                 <h3 className="sm:col-span-3 font-semibold">Pricing & inventory</h3>
@@ -2217,6 +2269,26 @@ export function AdminApp() {
                                   className="mt-1 h-9 w-full rounded-lg border bg-white px-2.5 text-sm"
                                 />
                               </label>
+                              <label className="text-xs font-medium sm:col-span-2">
+                                Variant description (optional)
+                                <textarea
+                                  rows={3}
+                                  value={variant.description ?? ""}
+                                  placeholder="Leave blank to use the main product description."
+                                  onChange={(event) => {
+                                    const variants = [...(editor.variants ?? [])];
+                                    const next = { ...variant };
+                                    if (event.target.value.trim()) {
+                                      next.description = event.target.value;
+                                    } else {
+                                      delete next.description;
+                                    }
+                                    variants[variantIndex] = next;
+                                    setEditor({ ...editor, variants });
+                                  }}
+                                  className="mt-1 h-auto w-full rounded-lg border bg-white px-2.5 py-2 text-sm"
+                                />
+                              </label>
                               <label className="text-xs font-medium">
                                 Price (PKR)
                                 <input
@@ -2290,6 +2362,27 @@ export function AdminApp() {
                                   />
                                 </label>
                               ) : null}
+                              <label className="text-xs font-medium sm:col-span-2">
+                                Variant specifications (optional)
+                                <textarea
+                                  rows={4}
+                                  value={(variant.specifications ?? []).join("\n")}
+                                  placeholder="Leave blank to use the main product specifications; one per line."
+                                  onChange={(event) => {
+                                    const variants = [...(editor.variants ?? [])];
+                                    const specifications = event.target.value
+                                      .split("\n")
+                                      .map((line) => line.trim())
+                                      .filter(Boolean);
+                                    const next = { ...variant };
+                                    if (specifications.length) next.specifications = specifications;
+                                    else delete next.specifications;
+                                    variants[variantIndex] = next;
+                                    setEditor({ ...editor, variants });
+                                  }}
+                                  className="mt-1 h-auto w-full rounded-lg border bg-white px-2.5 py-2 text-sm"
+                                />
+                              </label>
                             </div>
                           </div>
                         ))}

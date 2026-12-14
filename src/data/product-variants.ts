@@ -12,6 +12,8 @@ export type ProductVariant = {
   label?: string;
   sku?: string;
   model?: string;
+  description?: string;
+  specifications?: string[];
   price: number;
   dealPrice?: number;
   stock: number;
@@ -31,14 +33,23 @@ export function applyProductVariant(product: Product, variant?: ProductVariant):
     Number.isFinite(variant.dealPrice) &&
     variant.dealPrice > 0 &&
     variant.dealPrice < variant.price;
+  const variantIdentifier = variant.sku || variant.model;
+  const specs = variant.specifications?.length ? variant.specifications : product.specs;
 
   return {
     ...productWithoutDealPrice,
+    specs: specs.map((spec) =>
+      variantIdentifier && /^\s*(model|sku)\s*[:#-]/i.test(spec)
+        ? `${spec.match(/^\s*(model|sku)/i)?.[1]}: ${variantIdentifier}`
+        : spec,
+    ),
     price: variant.price,
     ...(hasDeal ? { dealPrice: variant.dealPrice } : {}),
     isDeal: hasDeal,
     ...(variant.sku || product.sku ? { sku: variant.sku || product.sku } : {}),
-    ...(variant.model || product.model ? { model: variant.model || product.model } : {}),
+    ...(variant.model || variant.sku || product.model
+      ? { model: variant.model || variant.sku || product.model }
+      : {}),
     stock: Number(variant.stock) || 0,
     inStock: Number(variant.stock) > 0,
     selectedVariant: variant,
