@@ -267,7 +267,7 @@ function normalizeAdminProduct(value: unknown): AdminProduct {
       ? "draft"
       : ["published", "active", "live", "public"].includes(rawStatus) ||
           legacyPublished ||
-          normalizedStock > 0
+          rawStatus === ""
         ? "published"
         : "draft";
   const price = defaultVariant?.price ?? parseStoredNumber(raw["price"]);
