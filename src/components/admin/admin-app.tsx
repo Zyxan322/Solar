@@ -481,7 +481,7 @@ export function AdminApp() {
       const result = (await response.json()) as {
         products?: Product[];
         updated?: number;
-        publishedWithStock?: number;
+        publishedCount?: number;
         error?: string;
       };
       if (!response.ok || !result.products) {
@@ -489,7 +489,7 @@ export function AdminApp() {
       }
       setProducts(result.products);
       toast.success(
-        `Synced ${result.updated ?? 0} products. ${result.publishedWithStock ?? 0} published products have stock.`,
+        `Synced ${result.updated ?? 0} products. ${result.publishedCount ?? 0} published products revalidated.`,
       );
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Unable to sync published products");

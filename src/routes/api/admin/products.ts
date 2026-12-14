@@ -28,12 +28,13 @@ export const Route = createFileRoute("/api/admin/products")({
           body.action === "sync"
         ) {
           const store = await normalizeAndPersistStore();
+          const publishedCount = store.products.filter(
+            (product) => product.status === "published",
+          ).length;
           return Response.json({
             products: store.products,
-            updated: store.products.length,
-            publishedWithStock: store.products.filter(
-              (product) => product.status === "published" && product.stock > 0,
-            ).length,
+            updated: publishedCount,
+            publishedCount,
           });
         }
         try {

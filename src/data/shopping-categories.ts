@@ -151,7 +151,6 @@ export function isCatalogVisiblePricedProduct(product: Product) {
   const status = product.status?.toLowerCase().replace(/[\s_]+/g, "-");
   return (
     status !== "unavailable" &&
-    status !== "out-of-stock" &&
     product.price !== undefined &&
     Number.isFinite(product.price) &&
     product.price > 0 &&
