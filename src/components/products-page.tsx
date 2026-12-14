@@ -22,6 +22,8 @@ import { getProductPageImage } from "@/data/product-page-media";
 import { ProductImage } from "@/components/product-image";
 import { useCart, formatPrice } from "@/components/cart-context";
 import { ProductPricing } from "@/components/deal-pricing";
+import { ProductOptionsPicker } from "@/data/product-options";
+import { useProductVariant } from "@/hooks/use-product-variant";
 import { DealsSlider } from "@/components/deals-slider";
 import { getProductDisplayPrice } from "@/data/deals";
 import { Slider } from "@/components/ui/slider";
@@ -51,10 +53,11 @@ function ProductTile({
   liveCategories,
 }: {
   product: Product;
-  onAdd: () => void;
+  onAdd: (product: Product) => void;
   liveBrands?: { id: string; name: string }[];
   liveCategories?: { id: string; label: string }[];
 }) {
+  const { selectedProduct, selectedVariant, selectVariant } = useProductVariant(product);
   const brand = getBrandName(product.brandId, liveBrands);
   const categoryLabel =
     liveCategories?.find((category) => category.id === product.categoryId)?.label ||
@@ -105,17 +108,32 @@ function ProductTile({
           params={{ productId: product.id }}
           className="mt-1 line-clamp-2 min-h-12 font-display text-sm leading-snug font-semibold text-slate-900 hover:text-emerald-800 sm:text-base"
         >
-          {product.name}
+          {selectedProduct.name}
         </Link>
-        {product.model ? (
-          <p className="mt-1 truncate text-xs text-slate-500">Model: {product.model}</p>
+        {selectedProduct.selectedVariant?.label || selectedProduct.model || selectedProduct.sku ? (
+          <p className="mt-1 truncate text-xs text-slate-500">
+            {selectedProduct.selectedVariant?.label
+              ? `Variant: ${selectedProduct.selectedVariant.label}`
+              : selectedProduct.model
+                ? `Model: ${selectedProduct.model}`
+                : `SKU: ${selectedProduct.sku}`}
+          </p>
         ) : (
           <span className="mt-1 block h-4" aria-hidden="true" />
         )}
         <div className="mt-3">
-          <ProductPricing product={product} />
+          <ProductPricing product={selectedProduct} />
         </div>
-        <p className="mt-1 text-xs font-medium text-emerald-800">In stock</p>
+        <ProductOptionsPicker
+          groups={selectedProduct.optionGroups}
+          variants={selectedProduct.variants}
+          selectedVariant={selectedVariant}
+          onSelect={selectVariant}
+          compact
+        />
+        <p className="mt-1 text-xs font-medium text-emerald-800">
+          In stock{selectedProduct.stock ? ` (${selectedProduct.stock})` : ""}
+        </p>
         <div className="mt-auto grid grid-cols-1 gap-2 pt-4 min-[430px]:grid-cols-2">
           <Link
             to="/products/$productId"
@@ -126,7 +144,7 @@ function ProductTile({
           </Link>
           <button
             type="button"
-            onClick={onAdd}
+            onClick={() => onAdd(selectedProduct)}
             className="inline-flex min-h-10 items-center justify-center rounded-full bg-emerald-800 px-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
           >
             Add to cart
@@ -329,7 +347,9 @@ export function ProductsPageContent({
   const shoppingCategory = shoppingCategories.find((entry) => entry.id === categoryId);
   const selectedCategoryId = getProductFilterCategoryIdFromId(categoryId, visibleCategories);
   const catalogCategory = visibleCategories.find(
-    (entry) => (entry.slug?.trim() || entry.id.trim()) === selectedCategoryId,
+    (entry) =>
+      (("slug" in entry ? entry.slug?.trim() : undefined) || entry.id.trim()) ===
+      selectedCategoryId,
   );
   const activeDeals = useMemo(
     () => availableProducts.filter(isActiveDealProduct),
@@ -534,7 +554,8 @@ export function ProductsPageContent({
             </Link>
           ) : null}
           {visibleCategories.map((category) => {
-            const routeId = category.slug?.trim() || category.id.trim();
+            const routeId =
+              ("slug" in category ? category.slug?.trim() : undefined) || category.id.trim();
             const isSelected = selectedCategoryId === routeId;
             const count = getProductsForFilterCategory(
               routeId,
@@ -671,8 +692,8 @@ export function ProductsPageContent({
                     product={product}
                     {...(liveBrands ? { liveBrands } : {})}
                     {...(liveCategories ? { liveCategories } : {})}
-                    onAdd={() => {
-                      addItem(product);
+                    onAdd={(selectedProduct) => {
+                      addItem(selectedProduct);
                       toast.success("Added to cart");
                     }}
                   />

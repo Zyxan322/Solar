@@ -2,18 +2,22 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   BarChart3,
   Boxes,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Eye,
   EyeOff,
   LayoutDashboard,
   LogOut,
   Menu,
   PackagePlus,
+  Plus,
   Search,
   Settings,
   ShoppingBag,
   SlidersHorizontal,
   Tags,
+  Trash2,
   Upload,
   Users,
   X,
@@ -21,6 +25,7 @@ import {
 import { toast } from "sonner";
 import logoImage from "@/assets/logo.jpg";
 import { getDealPricing } from "@/data/deals";
+import type { ProductOptionGroup, ProductVariant } from "@/data/product-variants";
 
 type Product = {
   id: string;
@@ -42,6 +47,9 @@ type Product = {
   status: "published" | "draft";
   featured: boolean;
   stock: number;
+  hasVariants?: boolean;
+  optionGroups?: ProductOptionGroup[];
+  variants?: ProductVariant[];
   lowStock: number;
   alt: string;
   image: string;
@@ -92,6 +100,18 @@ const emptyProduct: Partial<Product> = {
   isDeal: false,
   dealBadge: "DEAL",
 };
+
+const quickOptionNames = ["Wattage", "Rating", "Capacity", "Poles", "Color", "Phase"];
+
+function getVariantCombinations(groups: ProductOptionGroup[]) {
+  return groups.reduce<Record<string, string>[]>(
+    (combinations, group) =>
+      combinations.flatMap((combination) =>
+        group.values.map((value) => ({ ...combination, [group.name]: value })),
+      ),
+    [{}],
+  );
+}
 
 const navItems = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -380,6 +400,15 @@ export function AdminApp() {
   const saveProduct = async (event: FormEvent) => {
     event.preventDefault();
     if (!editor) return;
+    if (editor.hasVariants) {
+      const groups = (editor.optionGroups ?? []).filter(
+        (group) => group.name.trim() && group.values.some((value) => value.trim()),
+      );
+      if (!groups.length || !editor.variants?.length) {
+        toast.error("Add an option group and generate at least one variant before saving.");
+        return;
+      }
+    }
     if (editor.isDeal && !getDealPricing(editor)) {
       toast.error("Enter a deal price lower than the regular price before saving.");
       return;
@@ -410,7 +439,10 @@ export function AdminApp() {
           body: JSON.stringify({ ...editor, image: productImage || "" }),
         },
       );
-      if (!response.ok) throw new Error("Unable to save product");
+      if (!response.ok) {
+        const result = (await response.json()) as { error?: string };
+        throw new Error(result.error || "Unable to save product");
+      }
       const saved = (await response.json()) as Product;
       setProducts((current) =>
         existing
@@ -1682,55 +1714,61 @@ export function AdminApp() {
               </section>
               <section className="grid gap-4 border-t pt-6 sm:grid-cols-3">
                 <h3 className="sm:col-span-3 font-semibold">Pricing & inventory</h3>
-                <label className="text-sm font-medium">
-                  Regular price
-                  <input
-                    type="number"
-                    value={editor.price ?? ""}
-                    onChange={(event) => {
-                      if (event.target.value === "") {
-                        const { price: _price, ...productWithoutPrice } = editor;
-                        setEditor(productWithoutPrice);
-                      } else {
-                        setEditor({ ...editor, price: Number(event.target.value) });
+                {!editor.hasVariants ? (
+                  <label className="text-sm font-medium">
+                    Regular price
+                    <input
+                      type="number"
+                      value={editor.price ?? ""}
+                      onChange={(event) => {
+                        if (event.target.value === "") {
+                          const { price: _price, ...productWithoutPrice } = editor;
+                          setEditor(productWithoutPrice);
+                        } else {
+                          setEditor({ ...editor, price: Number(event.target.value) });
+                        }
+                      }}
+                      className="mt-2 h-11 w-full rounded-lg border px-3"
+                    />
+                  </label>
+                ) : null}
+                {!editor.hasVariants ? (
+                  <label className="flex items-center gap-2 text-sm font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={editor.isDeal ?? false}
+                      onChange={(event) =>
+                        setEditor({
+                          ...editor,
+                          isDeal: event.target.checked,
+                          dealBadge: editor.dealBadge?.trim() || "DEAL",
+                        })
                       }
-                    }}
-                    className="mt-2 h-11 w-full rounded-lg border px-3"
-                  />
-                </label>
-                <label className="flex items-center gap-2 text-sm font-semibold">
-                  <input
-                    type="checkbox"
-                    checked={editor.isDeal ?? false}
-                    onChange={(event) =>
-                      setEditor({
-                        ...editor,
-                        isDeal: event.target.checked,
-                        dealBadge: editor.dealBadge?.trim() || "DEAL",
-                      })
-                    }
-                  />
-                  On Deal
-                </label>
-                <label className="text-sm font-medium">
-                  Deal / discounted price (PKR)
-                  <input
-                    type="number"
-                    min="0.01"
-                    step="any"
-                    required={Boolean(editor.isDeal)}
-                    value={editor.dealPrice ?? ""}
-                    onChange={(event) => {
-                      if (event.target.value === "") {
-                        const { dealPrice: _dealPrice, ...productWithoutDealPrice } = editor;
-                        setEditor(productWithoutDealPrice);
-                      } else {
-                        setEditor({ ...editor, dealPrice: Number(event.target.value) });
-                      }
-                    }}
-                    className="mt-2 h-11 w-full rounded-lg border px-3"
-                  />
-                </label>
+                    />
+                    On Deal
+                  </label>
+                ) : null}
+                {!editor.hasVariants ? (
+                  <label className="text-sm font-medium">
+                    Deal / discounted price (PKR)
+                    <input
+                      type="number"
+                      min="0.01"
+                      step="any"
+                      required={Boolean(editor.isDeal)}
+                      value={editor.dealPrice ?? ""}
+                      onChange={(event) => {
+                        if (event.target.value === "") {
+                          const { dealPrice: _dealPrice, ...productWithoutDealPrice } = editor;
+                          setEditor(productWithoutDealPrice);
+                        } else {
+                          setEditor({ ...editor, dealPrice: Number(event.target.value) });
+                        }
+                      }}
+                      className="mt-2 h-11 w-full rounded-lg border px-3"
+                    />
+                  </label>
+                ) : null}
                 <label className="text-sm font-medium">
                   Deal badge / tag
                   <input
@@ -1740,33 +1778,51 @@ export function AdminApp() {
                     className="mt-2 h-11 w-full rounded-lg border px-3"
                   />
                 </label>
-                <div className="sm:col-span-3 rounded-xl border border-emerald-100 bg-emerald-50/70 px-4 py-3 text-sm">
-                  {getDealPricing(editor) ? (
-                    <p className="font-semibold text-emerald-900">
-                      {getDealPricing(editor)?.discountPercentage}% discount · Save PKR{" "}
-                      {getDealPricing(editor)?.savings.toLocaleString("en-PK")}
-                    </p>
-                  ) : editor.isDeal ? (
-                    <p className="font-medium text-rose-700">
-                      Enter a deal price lower than the regular price to activate the offer.
-                    </p>
-                  ) : (
-                    <p className="text-slate-600">
-                      Turn on the deal to publish discounted pricing for this product.
-                    </p>
-                  )}
-                </div>
-                <label className="text-sm font-medium">
-                  Stock quantity
-                  <input
-                    type="number"
-                    value={editor.stock ?? 0}
-                    onChange={(event) =>
-                      setEditor({ ...editor, stock: Number(event.target.value) })
-                    }
-                    className="mt-2 h-11 w-full rounded-lg border px-3"
-                  />
-                </label>
+                {!editor.hasVariants ? (
+                  <div className="sm:col-span-3 rounded-xl border border-emerald-100 bg-emerald-50/70 px-4 py-3 text-sm">
+                    {getDealPricing(editor) ? (
+                      <p className="font-semibold text-emerald-900">
+                        {getDealPricing(editor)?.discountPercentage}% discount · Save PKR{" "}
+                        {getDealPricing(editor)?.savings.toLocaleString("en-PK")}
+                      </p>
+                    ) : editor.isDeal ? (
+                      <p className="font-medium text-rose-700">
+                        Enter a deal price lower than the regular price to activate the offer.
+                      </p>
+                    ) : (
+                      <p className="text-slate-600">
+                        Turn on the deal to publish discounted pricing for this product.
+                      </p>
+                    )}
+                  </div>
+                ) : null}
+                {!editor.hasVariants ? (
+                  <label className="text-sm font-medium">
+                    Stock quantity
+                    <input
+                      type="number"
+                      value={editor.stock ?? 0}
+                      onChange={(event) =>
+                        setEditor({ ...editor, stock: Number(event.target.value) })
+                      }
+                      className="mt-2 h-11 w-full rounded-lg border px-3"
+                    />
+                  </label>
+                ) : null}
+                {editor.hasVariants ? (
+                  <div className="sm:col-span-3 rounded-xl border border-emerald-100 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-950">
+                    <span className="font-semibold">Starting price:</span> PKR{" "}
+                    {(
+                      editor.variants?.find((variant) => variant.stock > 0) ?? editor.variants?.[0]
+                    )?.price?.toLocaleString("en-PK") ?? "—"}
+                    <span className="mx-3 text-emerald-700/40">|</span>
+                    <span className="font-semibold">Total variant stock:</span>{" "}
+                    {(editor.variants ?? []).reduce(
+                      (total, variant) => total + Math.max(0, Number(variant.stock) || 0),
+                      0,
+                    )}
+                  </div>
+                ) : null}
                 <label className="text-sm font-medium">
                   Low-stock alert
                   <input
@@ -1796,6 +1852,451 @@ export function AdminApp() {
                   />
                   Show price
                 </label>
+              </section>
+              <section className="space-y-5 border-t pt-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="font-semibold">Product Options & Variants</h3>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Configure any option labels and the price, model and stock for each variant.
+                    </p>
+                  </div>
+                  <label className="flex items-center gap-2 text-sm font-medium">
+                    <input
+                      type="checkbox"
+                      checked={editor.hasVariants ?? false}
+                      onChange={(event) =>
+                        setEditor({ ...editor, hasVariants: event.target.checked })
+                      }
+                    />
+                    Enable custom options / variants
+                  </label>
+                </div>
+                {editor.hasVariants ? (
+                  <>
+                    <div className="space-y-4">
+                      {(editor.optionGroups ?? []).map((group, groupIndex) => (
+                        <div key={`${groupIndex}-${group.name}`} className="rounded-xl border p-4">
+                          <div className="grid gap-3 sm:grid-cols-[1fr_180px_auto]">
+                            <label className="text-xs font-semibold text-slate-600">
+                              Option name
+                              <input
+                                value={group.name}
+                                onChange={(event) => {
+                                  const optionGroups = [...(editor.optionGroups ?? [])];
+                                  const oldName = optionGroups[groupIndex]?.name;
+                                  optionGroups[groupIndex] = { ...group, name: event.target.value };
+                                  const variants = (editor.variants ?? []).map((variant) => {
+                                    const options = { ...variant.options };
+                                    if (oldName && oldName !== event.target.value) {
+                                      options[event.target.value] = options[oldName] ?? "";
+                                      delete options[oldName];
+                                    }
+                                    return { ...variant, options };
+                                  });
+                                  setEditor({ ...editor, optionGroups, variants });
+                                }}
+                                placeholder="e.g. Wattage"
+                                className="mt-1.5 h-10 w-full rounded-lg border px-3 text-sm"
+                              />
+                            </label>
+                            <label className="text-xs font-semibold text-slate-600">
+                              Display style
+                              <select
+                                value={group.type}
+                                onChange={(event) => {
+                                  const optionGroups = [...(editor.optionGroups ?? [])];
+                                  optionGroups[groupIndex] = {
+                                    ...group,
+                                    type: event.target.value === "color" ? "color" : "button",
+                                  };
+                                  setEditor({ ...editor, optionGroups });
+                                }}
+                                className="mt-1.5 h-10 w-full rounded-lg border px-3 text-sm"
+                              >
+                                <option value="button">Text Pill Button</option>
+                                <option value="color">Color Swatch</option>
+                              </select>
+                            </label>
+                            <div className="flex items-end gap-1">
+                              <button
+                                type="button"
+                                aria-label="Move option group up"
+                                disabled={groupIndex === 0}
+                                onClick={() => {
+                                  const optionGroups = [...(editor.optionGroups ?? [])];
+                                  const movingGroup = optionGroups[groupIndex]!;
+                                  const previousGroup = optionGroups[groupIndex - 1]!;
+                                  optionGroups[groupIndex - 1] = movingGroup;
+                                  optionGroups[groupIndex] = previousGroup;
+                                  setEditor({ ...editor, optionGroups });
+                                }}
+                                className="grid h-10 w-10 place-items-center rounded-lg border disabled:opacity-40"
+                              >
+                                <ChevronUp className="h-4 w-4" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="Move option group down"
+                                disabled={groupIndex === (editor.optionGroups?.length ?? 0) - 1}
+                                onClick={() => {
+                                  const optionGroups = [...(editor.optionGroups ?? [])];
+                                  const movingGroup = optionGroups[groupIndex]!;
+                                  const nextGroup = optionGroups[groupIndex + 1]!;
+                                  optionGroups[groupIndex] = nextGroup;
+                                  optionGroups[groupIndex + 1] = movingGroup;
+                                  setEditor({ ...editor, optionGroups });
+                                }}
+                                className="grid h-10 w-10 place-items-center rounded-lg border disabled:opacity-40"
+                              >
+                                <ChevronDown className="h-4 w-4" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="Delete option group"
+                                onClick={() => {
+                                  const optionGroups = (editor.optionGroups ?? []).filter(
+                                    (_, index) => index !== groupIndex,
+                                  );
+                                  const variants = (editor.variants ?? []).map((variant) => {
+                                    const options = { ...variant.options };
+                                    delete options[group.name];
+                                    return { ...variant, options };
+                                  });
+                                  setEditor({ ...editor, optionGroups, variants });
+                                }}
+                                className="grid h-10 w-10 place-items-center rounded-lg border border-rose-200 text-rose-700"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </div>
+                          <div className="mt-4 space-y-2">
+                            {group.values.map((value, valueIndex) => (
+                              <div key={valueIndex} className="flex items-center gap-2">
+                                <input
+                                  value={value}
+                                  onChange={(event) => {
+                                    const optionGroups = [...(editor.optionGroups ?? [])];
+                                    const values = [...group.values];
+                                    const oldValue = values[valueIndex];
+                                    values[valueIndex] = event.target.value;
+                                    optionGroups[groupIndex] = { ...group, values };
+                                    const variants = (editor.variants ?? []).map((variant) => ({
+                                      ...variant,
+                                      options: {
+                                        ...variant.options,
+                                        ...(variant.options[group.name] === oldValue
+                                          ? { [group.name]: event.target.value }
+                                          : {}),
+                                      },
+                                    }));
+                                    setEditor({ ...editor, optionGroups, variants });
+                                  }}
+                                  placeholder="Option value"
+                                  className="h-10 flex-1 rounded-lg border px-3 text-sm"
+                                />
+                                <button
+                                  type="button"
+                                  aria-label="Move option value up"
+                                  disabled={valueIndex === 0}
+                                  onClick={() => {
+                                    const values = [...group.values];
+                                    [values[valueIndex - 1], values[valueIndex]] = [
+                                      values[valueIndex]!,
+                                      values[valueIndex - 1]!,
+                                    ];
+                                    const optionGroups = [...(editor.optionGroups ?? [])];
+                                    optionGroups[groupIndex] = { ...group, values };
+                                    setEditor({ ...editor, optionGroups });
+                                  }}
+                                  className="grid h-10 w-9 place-items-center rounded-lg border disabled:opacity-40"
+                                >
+                                  <ChevronUp className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label="Move option value down"
+                                  disabled={valueIndex === group.values.length - 1}
+                                  onClick={() => {
+                                    const values = [...group.values];
+                                    [values[valueIndex], values[valueIndex + 1]] = [
+                                      values[valueIndex + 1]!,
+                                      values[valueIndex]!,
+                                    ];
+                                    const optionGroups = [...(editor.optionGroups ?? [])];
+                                    optionGroups[groupIndex] = { ...group, values };
+                                    setEditor({ ...editor, optionGroups });
+                                  }}
+                                  className="grid h-10 w-9 place-items-center rounded-lg border disabled:opacity-40"
+                                >
+                                  <ChevronDown className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label="Delete option value"
+                                  onClick={() => {
+                                    const optionGroups = [...(editor.optionGroups ?? [])];
+                                    optionGroups[groupIndex] = {
+                                      ...group,
+                                      values: group.values.filter(
+                                        (_, index) => index !== valueIndex,
+                                      ),
+                                    };
+                                    const variants = (editor.variants ?? []).filter(
+                                      (variant) =>
+                                        variant.options[group.name] !== group.values[valueIndex],
+                                    );
+                                    setEditor({ ...editor, optionGroups, variants });
+                                  }}
+                                  className="grid h-10 w-10 place-items-center rounded-lg border border-rose-200 text-rose-700"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            ))}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const optionGroups = [...(editor.optionGroups ?? [])];
+                                optionGroups[groupIndex] = {
+                                  ...group,
+                                  values: [...group.values, ""],
+                                };
+                                setEditor({ ...editor, optionGroups });
+                              }}
+                              className="inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-emerald-800"
+                            >
+                              <Plus className="h-4 w-4" /> Add Option Value
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-semibold text-slate-500">Quick add:</span>
+                      {quickOptionNames.map((name) => (
+                        <button
+                          key={name}
+                          type="button"
+                          onClick={() =>
+                            setEditor({
+                              ...editor,
+                              hasVariants: true,
+                              optionGroups: [
+                                ...(editor.optionGroups ?? []),
+                                { name, type: name === "Color" ? "color" : "button", values: [] },
+                              ],
+                            })
+                          }
+                          className="rounded-full border px-3 py-1 text-xs font-medium hover:border-emerald-700 hover:text-emerald-800"
+                        >
+                          {name}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditor({
+                            ...editor,
+                            hasVariants: true,
+                            optionGroups: [
+                              ...(editor.optionGroups ?? []),
+                              { name: "", type: "button", values: [] },
+                            ],
+                          })
+                        }
+                        className="inline-flex min-h-8 items-center gap-1 rounded-full bg-emerald-700 px-3 text-xs font-semibold text-white"
+                      >
+                        <Plus className="h-3.5 w-3.5" /> Add Another Option Group
+                      </button>
+                    </div>
+                    <div className="rounded-xl border border-dashed p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h4 className="text-sm font-semibold">Variant rows</h4>
+                          <p className="mt-1 text-xs text-slate-500">
+                            Regenerate after changing option values to sync every combination.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const groups = (editor.optionGroups ?? [])
+                              .map((group) => ({
+                                ...group,
+                                name: group.name.trim(),
+                                values: group.values.map((value) => value.trim()).filter(Boolean),
+                              }))
+                              .filter((group) => group.name && group.values.length);
+                            if (!groups.length) {
+                              toast.error("Add an option name and at least one value first.");
+                              return;
+                            }
+                            const combinations = getVariantCombinations(groups);
+                            const oldVariants = editor.variants ?? [];
+                            const variants = combinations.map((options, index) => {
+                              const previous = oldVariants.find((variant) =>
+                                groups.every(
+                                  (group) => variant.options[group.name] === options[group.name],
+                                ),
+                              );
+                              return (
+                                previous ?? {
+                                  id:
+                                    globalThis.crypto?.randomUUID?.() ??
+                                    `variant-${Date.now()}-${index}`,
+                                  options,
+                                  price: Number(editor.price) || 0,
+                                  stock: 0,
+                                }
+                              );
+                            });
+                            setEditor({
+                              ...editor,
+                              hasVariants: true,
+                              optionGroups: groups,
+                              variants,
+                            });
+                          }}
+                          className="min-h-9 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white"
+                        >
+                          Generate / sync variants
+                        </button>
+                      </div>
+                      <div className="mt-4 space-y-3">
+                        {(editor.variants ?? []).map((variant, variantIndex) => (
+                          <div key={variant.id} className="rounded-lg border bg-slate-50 p-3">
+                            <p className="mb-3 text-xs font-semibold text-slate-700">
+                              {Object.values(variant.options).join(" / ") ||
+                                `Variant ${variantIndex + 1}`}
+                            </p>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              <label className="text-xs font-medium">
+                                Variant label (optional)
+                                <input
+                                  value={variant.label ?? ""}
+                                  onChange={(event) => {
+                                    const variants = [...(editor.variants ?? [])];
+                                    const next = { ...variant };
+                                    if (event.target.value) next.label = event.target.value;
+                                    else delete next.label;
+                                    variants[variantIndex] = next;
+                                    setEditor({ ...editor, variants });
+                                  }}
+                                  className="mt-1 h-9 w-full rounded-lg border bg-white px-2.5 text-sm"
+                                />
+                              </label>
+                              <label className="text-xs font-medium">
+                                SKU
+                                <input
+                                  value={variant.sku ?? ""}
+                                  onChange={(event) => {
+                                    const variants = [...(editor.variants ?? [])];
+                                    variants[variantIndex] = {
+                                      ...variant,
+                                      sku: event.target.value,
+                                    };
+                                    setEditor({ ...editor, variants });
+                                  }}
+                                  className="mt-1 h-9 w-full rounded-lg border bg-white px-2.5 text-sm"
+                                />
+                              </label>
+                              <label className="text-xs font-medium">
+                                Model
+                                <input
+                                  value={variant.model ?? ""}
+                                  onChange={(event) => {
+                                    const variants = [...(editor.variants ?? [])];
+                                    variants[variantIndex] = {
+                                      ...variant,
+                                      model: event.target.value,
+                                    };
+                                    setEditor({ ...editor, variants });
+                                  }}
+                                  className="mt-1 h-9 w-full rounded-lg border bg-white px-2.5 text-sm"
+                                />
+                              </label>
+                              <label className="text-xs font-medium">
+                                Price (PKR)
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  value={variant.price}
+                                  onChange={(event) => {
+                                    const variants = [...(editor.variants ?? [])];
+                                    variants[variantIndex] = {
+                                      ...variant,
+                                      price: Number(event.target.value),
+                                    };
+                                    setEditor({ ...editor, variants });
+                                  }}
+                                  className="mt-1 h-9 w-full rounded-lg border bg-white px-2.5 text-sm"
+                                />
+                              </label>
+                              <label className="text-xs font-medium">
+                                Deal Price (optional, PKR)
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  value={variant.dealPrice ?? ""}
+                                  onChange={(event) => {
+                                    const variants = [...(editor.variants ?? [])];
+                                    const next = { ...variant };
+                                    if (event.target.value === "") delete next.dealPrice;
+                                    else next.dealPrice = Number(event.target.value);
+                                    variants[variantIndex] = next;
+                                    setEditor({ ...editor, variants });
+                                  }}
+                                  className="mt-1 h-9 w-full rounded-lg border bg-white px-2.5 text-sm"
+                                />
+                              </label>
+                              <label className="text-xs font-medium">
+                                Stock
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={variant.stock}
+                                  onChange={(event) => {
+                                    const variants = [...(editor.variants ?? [])];
+                                    variants[variantIndex] = {
+                                      ...variant,
+                                      stock: Number(event.target.value),
+                                    };
+                                    setEditor({ ...editor, variants });
+                                  }}
+                                  className="mt-1 h-9 w-full rounded-lg border bg-white px-2.5 text-sm"
+                                />
+                              </label>
+                              {(editor.optionGroups ?? []).some(
+                                (group) => group.type === "color",
+                              ) ? (
+                                <label className="text-xs font-medium">
+                                  Color swatch
+                                  <input
+                                    type="color"
+                                    value={variant.colorHex ?? "#16a34a"}
+                                    onChange={(event) => {
+                                      const variants = [...(editor.variants ?? [])];
+                                      variants[variantIndex] = {
+                                        ...variant,
+                                        colorHex: event.target.value,
+                                      };
+                                      setEditor({ ...editor, variants });
+                                    }}
+                                    className="mt-1 block h-9 w-full rounded-lg border bg-white p-1"
+                                  />
+                                </label>
+                              ) : null}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                ) : null}
               </section>
               <section className="border-t pt-6">
                 <h3 className="font-semibold">Specifications</h3>

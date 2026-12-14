@@ -9,6 +9,8 @@ import { SectionHeading } from "./ui/section-heading";
 import { Reveal } from "./ui/reveal";
 import { ProductCard } from "./product-card";
 import { ProductPricing } from "./deal-pricing";
+import { ProductOptionsPicker } from "@/data/product-options";
+import { useProductVariant } from "@/hooks/use-product-variant";
 import { DealsSlider } from "./deals-slider";
 import { usePublicCatalog } from "@/hooks/use-public-catalog";
 import {
@@ -35,6 +37,11 @@ export function ProductShowcase({
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
   const { addItem } = useCart();
+  const {
+    selectedProduct: selectedDialogProduct,
+    selectedVariant: selectedDialogVariant,
+    selectVariant: selectDialogVariant,
+  } = useProductVariant(selectedProduct ?? products[0]!);
   const publicCatalog = usePublicCatalog();
   const isGrid = layout === "grid";
   const inStockProducts = catalogProducts.filter(isAvailablePricedProduct);
@@ -203,12 +210,12 @@ export function ProductShowcase({
               <ProductCard
                 product={product}
                 {...(categoryLabel ? { categoryLabel } : {})}
-                onView={() => {
-                  setSelectedProduct(product);
+                onView={(selectedProduct) => {
+                  setSelectedProduct(selectedProduct);
                   setDetailQuantity(1);
                 }}
-                onAdd={() => {
-                  addItem(product);
+                onAdd={(selectedProduct) => {
+                  addItem(selectedProduct);
                   toast.success("Added to cart");
                 }}
               />
@@ -253,28 +260,50 @@ export function ProductShowcase({
             <div className="grid sm:grid-cols-2">
               <div className="aspect-square overflow-hidden sm:aspect-auto sm:min-h-[28rem]">
                 <img
-                  src={selectedProduct.image}
-                  alt={selectedProduct.alt}
+                  src={selectedDialogProduct.image}
+                  alt={selectedDialogProduct.alt}
                   className="h-full w-full object-cover"
                 />
               </div>
               <div className="p-6 sm:p-8">
                 <DialogHeader className="pr-8 text-left">
                   <DialogTitle className="font-display text-2xl">
-                    {selectedProduct.name}
+                    {selectedDialogProduct.name}
                   </DialogTitle>
                   <DialogDescription className="text-sm leading-relaxed">
-                    {selectedProduct.summary}
+                    {selectedDialogProduct.summary}
                   </DialogDescription>
                 </DialogHeader>
+                <ProductOptionsPicker
+                  groups={selectedDialogProduct.optionGroups}
+                  variants={selectedDialogProduct.variants}
+                  selectedVariant={selectedDialogVariant}
+                  onSelect={selectDialogVariant}
+                />
+                {selectedDialogProduct.selectedVariant?.label ||
+                selectedDialogProduct.model ||
+                selectedDialogProduct.sku ? (
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    {selectedDialogProduct.selectedVariant?.label
+                      ? `Variant: ${selectedDialogProduct.selectedVariant.label}`
+                      : selectedDialogProduct.model
+                        ? `Model: ${selectedDialogProduct.model}`
+                        : `SKU: ${selectedDialogProduct.sku}`}
+                  </p>
+                ) : null}
+                <p className="mt-1 text-xs font-medium text-emerald-700">
+                  {(selectedDialogProduct.stock ?? 0) > 0
+                    ? `In stock (${selectedDialogProduct.stock})`
+                    : "Out of stock"}
+                </p>
                 <div className="mt-5">
-                  <ProductPricing product={selectedProduct} prominent />
+                  <ProductPricing product={selectedDialogProduct} prominent />
                 </div>
                 <h3 className="mt-6 text-xs font-semibold tracking-[0.16em] text-muted-foreground uppercase">
                   Product details
                 </h3>
                 <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-                  {selectedProduct.specs.map((spec) => (
+                  {selectedDialogProduct.specs.map((spec) => (
                     <li key={spec} className="flex gap-2">
                       <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-primary" />
                       {spec}
@@ -305,7 +334,7 @@ export function ProductShowcase({
                   type="button"
                   className="mt-7 w-full"
                   onClick={() => {
-                    addItem(selectedProduct, detailQuantity);
+                    addItem(selectedDialogProduct, detailQuantity);
                     toast.success("Added to cart");
                     setSelectedProduct(null);
                   }}

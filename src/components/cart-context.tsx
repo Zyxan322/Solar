@@ -8,11 +8,18 @@ import {
   type ReactNode,
 } from "react";
 import { products, type Product } from "@/data/site";
+import { applyProductVariant } from "@/data/product-variants";
+import { getProductDisplayPrice } from "@/data/deals";
 
 const STORAGE_KEY = "reinvent-energies-cart";
 
-type StoredCartItem = { productId: string; quantity: number };
-export type CartItem = { product: Product; quantity: number };
+type StoredCartItem = {
+  productId: string;
+  quantity: number;
+  variantId?: string;
+  product?: Product;
+};
+export type CartItem = { product: Product; quantity: number; key: string };
 
 type CartContextValue = {
   items: CartItem[];
@@ -56,13 +63,50 @@ function readCart(): StoredCartItem[] {
           ("productId" in item && item.productId === candidate.id) ||
           ("productName" in item && item.productName === candidate.name),
       );
-      return product ? [{ productId: product.id, quantity: item.quantity }] : [];
+      const itemProduct =
+        "product" in item && isProductSnapshot(item.product) ? item.product : product;
+      if (!itemProduct) return [];
+      const variantId =
+        "variantId" in item && typeof item.variantId === "string" ? item.variantId : undefined;
+      return [
+        {
+          productId: itemProduct.id,
+          quantity: item.quantity,
+          ...(variantId ? { variantId } : {}),
+          product: itemProduct,
+        },
+      ];
     });
   } catch (error) {
     console.error("Unable to restore the saved cart.", error);
     window.localStorage.removeItem(STORAGE_KEY);
     return [];
   }
+}
+
+function isProductSnapshot(value: unknown): value is Product {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    typeof value.id === "string" &&
+    "name" in value &&
+    typeof value.name === "string" &&
+    "categoryId" in value &&
+    typeof value.categoryId === "string" &&
+    "summary" in value &&
+    typeof value.summary === "string" &&
+    "specs" in value &&
+    Array.isArray(value.specs) &&
+    "image" in value &&
+    typeof value.image === "string" &&
+    "alt" in value &&
+    typeof value.alt === "string"
+  );
+}
+
+function getCartItemKey(item: Pick<StoredCartItem, "productId" | "variantId">) {
+  return item.variantId ? `${item.productId}:${item.variantId}` : item.productId;
 }
 
 export function CartProvider({ children }: { children: ReactNode }) {
@@ -95,37 +139,72 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const addItem = useCallback((product: Product, quantity = 1) => {
+    const variantId = product.selectedVariant?.id;
+    const key = getCartItemKey({
+      productId: product.id,
+      ...(variantId ? { variantId } : {}),
+    });
     setStoredItems((current) => {
-      const existing = current.find((item) => item.productId === product.id);
+      const existing = current.find((item) => getCartItemKey(item) === key);
       if (existing) {
         return current.map((item) =>
-          item.productId === product.id ? { ...item, quantity: item.quantity + quantity } : item,
+          getCartItemKey(item) === key
+            ? { ...item, quantity: item.quantity + quantity, product }
+            : item,
         );
       }
-      return [...current, { productId: product.id, quantity }];
+      return [
+        ...current,
+        {
+          productId: product.id,
+          quantity,
+          ...(variantId ? { variantId } : {}),
+          product,
+        },
+      ];
     });
   }, []);
 
-  const setQuantity = useCallback((productId: string, quantity: number) => {
+  const setQuantity = useCallback((cartItemKey: string, quantity: number) => {
     setStoredItems((current) =>
       quantity <= 0
-        ? current.filter((item) => item.productId !== productId)
-        : current.map((item) => (item.productId === productId ? { ...item, quantity } : item)),
+        ? current.filter((item) => getCartItemKey(item) !== cartItemKey)
+        : current.map((item) =>
+            getCartItemKey(item) === cartItemKey ? { ...item, quantity } : item,
+          ),
     );
   }, []);
 
-  const removeItem = useCallback((productId: string) => setQuantity(productId, 0), [setQuantity]);
+  const removeItem = useCallback(
+    (cartItemKey: string) => setQuantity(cartItemKey, 0),
+    [setQuantity],
+  );
   const clearCart = useCallback(() => setStoredItems([]), []);
 
   const value = useMemo<CartContextValue>(() => {
     const items = storedItems.flatMap((item) => {
-      const product = products.find(({ id }) => id === item.productId);
-      return product ? [{ product, quantity: item.quantity }] : [];
+      const product = item.product ?? products.find(({ id }) => id === item.productId);
+      if (!product) return [];
+      const variant =
+        item.variantId && product.variants
+          ? product.variants.find((entry) => entry.id === item.variantId)
+          : undefined;
+      const selectedProduct = variant ? applyProductVariant(product, variant) : product;
+      return [
+        {
+          product: selectedProduct,
+          quantity: item.quantity,
+          key: getCartItemKey(item),
+        },
+      ];
     });
     const count = items.reduce((sum, item) => sum + item.quantity, 0);
     const total =
-      items.length > 0 && items.every((item) => item.product.price !== undefined)
-        ? items.reduce((sum, item) => sum + (item.product.price ?? 0) * item.quantity, 0)
+      items.length > 0 && items.every((item) => getProductDisplayPrice(item.product) !== undefined)
+        ? items.reduce(
+            (sum, item) => sum + (getProductDisplayPrice(item.product) ?? 0) * item.quantity,
+            0,
+          )
         : null;
     return { items, count, total, addItem, setQuantity, removeItem, clearCart };
   }, [storedItems, addItem, setQuantity, removeItem, clearCart]);

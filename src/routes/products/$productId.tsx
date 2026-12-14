@@ -13,6 +13,8 @@ import {
 import { getProductPageImage } from "@/data/product-page-media";
 import { ProductImage } from "@/components/product-image";
 import { ProductPricing } from "@/components/deal-pricing";
+import { ProductOptionsPicker } from "@/data/product-options";
+import { useProductVariant } from "@/hooks/use-product-variant";
 import { useCart } from "@/components/cart-context";
 import { usePublicCatalog } from "@/hooks/use-public-catalog";
 
@@ -58,7 +60,12 @@ function ProductDetailsPage() {
       })
       .catch(() => setLiveProduct(products.find((entry) => entry.id === productId)));
   }, [productId]);
-  const product = liveProduct;
+  const {
+    selectedProduct: selectedVariantProduct,
+    selectedVariant,
+    selectVariant,
+  } = useProductVariant(liveProduct ?? products[0]!);
+  const product = liveProduct ? selectedVariantProduct : undefined;
   const { addItem } = useCart();
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
@@ -153,8 +160,14 @@ function ProductDetailsPage() {
             <h1 className="mt-3 font-display text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">
               {product.name}
             </h1>
-            {product.model || product.sku ? (
+            {product.selectedVariant?.label || product.model || product.sku ? (
               <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-600">
+                {product.selectedVariant?.label ? (
+                  <div className="flex gap-1.5">
+                    <dt className="font-medium text-slate-800">Variant</dt>
+                    <dd>{product.selectedVariant.label}</dd>
+                  </div>
+                ) : null}
                 {product.model ? (
                   <div className="flex gap-1.5">
                     <dt className="font-medium text-slate-800">Model</dt>
@@ -171,9 +184,24 @@ function ProductDetailsPage() {
             ) : null}
             <p className="mt-5 max-w-xl leading-relaxed text-slate-600">{product.summary}</p>
 
+            <ProductOptionsPicker
+              groups={product.optionGroups}
+              variants={product.variants}
+              selectedVariant={selectedVariant}
+              onSelect={selectVariant}
+            />
             <div className="mt-6">
               <ProductPricing product={product} prominent />
             </div>
+            <p
+              className={`mt-2 text-sm font-medium ${
+                (product.stock ?? 0) > 0 ? "text-emerald-700" : "text-rose-700"
+              }`}
+            >
+              {(product.stock ?? 0) > 0
+                ? `In stock${product.stock ? ` (${product.stock})` : ""}`
+                : "Out of stock"}
+            </p>
             <p className="mt-1 text-xs text-slate-500">
               Indicative pricing. Contact us to confirm current availability and final pricing.
             </p>
@@ -212,11 +240,12 @@ function ProductDetailsPage() {
               </a>
               <button
                 type="button"
+                disabled={(product.stock ?? 0) <= 0}
                 onClick={() => {
                   addItem(product, quantity);
                   toast.success("Added to cart");
                 }}
-                className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full border border-slate-300 px-6 text-sm font-semibold text-slate-800 transition-colors hover:border-emerald-700 hover:text-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full border border-slate-300 px-6 text-sm font-semibold text-slate-800 transition-colors hover:border-emerald-700 hover:text-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:opacity-45"
               >
                 Add to Cart
               </button>
