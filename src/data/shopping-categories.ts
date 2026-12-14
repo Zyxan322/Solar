@@ -147,18 +147,11 @@ export function getProductFilterCategoryId(
     : getProductFilterCategoryIdFromId(product.categoryId, categories);
 }
 
-export function isAvailablePricedProduct(product: Product) {
-  const availability = product.availability?.toLowerCase().replace(/[\s_]+/g, "-");
+export function isCatalogVisiblePricedProduct(product: Product) {
   const status = product.status?.toLowerCase().replace(/[\s_]+/g, "-");
-  const hasStock =
-    typeof product.stock === "number" && Number.isFinite(product.stock) && product.stock > 0;
   return (
-    hasStock &&
-    product.inStock !== false &&
     status !== "unavailable" &&
     status !== "out-of-stock" &&
-    availability !== "unavailable" &&
-    availability !== "out-of-stock" &&
     product.price !== undefined &&
     Number.isFinite(product.price) &&
     product.price > 0 &&
@@ -183,7 +176,7 @@ export function isActiveDealProduct(product: Product) {
     Number.isFinite(product.stock) &&
     product.stock > 0 &&
     product.status !== "draft" &&
-    isAvailablePricedProduct(product)
+    isCatalogVisiblePricedProduct(product)
   );
 }
 
@@ -248,7 +241,7 @@ export function getHeaderProductCategories(
 
   return categories.flatMap((category) => {
     const categoryProducts = productList
-      .filter(isAvailablePricedProduct)
+      .filter(isCatalogVisiblePricedProduct)
       .filter((product) => matchesCategory(product, category));
     if (!categoryProducts.length) return [];
 
@@ -294,7 +287,7 @@ export function getVisibleProductCategories(
     .filter((category) => category.status === "active" || category.status === "published")
     .filter((category) =>
       productList.some(
-        (product) => isAvailablePricedProduct(product) && matchesCategory(product, category),
+        (product) => isCatalogVisiblePricedProduct(product) && matchesCategory(product, category),
       ),
     )
     .sort(

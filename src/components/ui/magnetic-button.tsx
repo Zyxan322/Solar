@@ -14,6 +14,7 @@ type Props = {
   ariaLabel?: string;
   target?: string;
   rel?: string;
+  disabled?: boolean;
 };
 
 const variants: Record<Variant, string> = {
@@ -32,10 +33,12 @@ export function MagneticButton({
   ariaLabel,
   target,
   rel,
+  disabled,
 }: Props) {
   const classes = cn(
     "btn-3d inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 text-sm font-semibold tracking-wide transition-[transform,background-color,border-color,box-shadow,opacity] duration-250 ease-out hover:-translate-y-0.5 active:translate-y-0",
     variants[variant],
+    "disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0",
     className,
   );
 
@@ -63,7 +66,13 @@ export function MagneticButton({
   }
 
   return (
-    <button type={type} onClick={onClick} aria-label={ariaLabel} className={classes}>
+    <button
+      type={type}
+      onClick={onClick}
+      aria-label={ariaLabel}
+      disabled={disabled}
+      className={classes}
+    >
       {children}
     </button>
   );
