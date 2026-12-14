@@ -12,6 +12,7 @@ import {
 } from "./ui/sheet";
 import { toast } from "sonner";
 import { usePublicCatalog } from "@/hooks/use-public-catalog";
+import { getProductDisplayPrice } from "@/data/deals";
 
 export function CartDrawer() {
   const [open, setOpen] = useState(false);
@@ -20,12 +21,26 @@ export function CartDrawer() {
   const orderMessage = [
     "Hello, I would like to order the following products:",
     "",
-    ...items.map(
-      ({ product, quantity }, index) =>
-        `${index + 1}. ${product.name} — Qty: ${quantity}${
-          product.price === undefined ? "" : ` — ${formatPrice(product.price)} each`
-        }`,
-    ),
+    ...items.map(({ product, quantity }, index) => {
+      const options = product.selectedVariant?.options;
+      const optionDetails = options
+        ? Object.entries(options)
+            .map(([name, value]) => `${name}: ${value}`)
+            .join(", ")
+        : "";
+      const identifiers = [
+        product.selectedVariant?.label ? `Variant: ${product.selectedVariant.label}` : "",
+        product.model ? `Model: ${product.model}` : "",
+        product.sku ? `SKU: ${product.sku}` : "",
+      ]
+        .filter(Boolean)
+        .join(", ");
+      return `${index + 1}. ${product.name} — Qty: ${quantity}${
+        getProductDisplayPrice(product) === undefined
+          ? ""
+          : ` — ${formatPrice(getProductDisplayPrice(product)!)} each`
+      }${optionDetails ? ` — ${optionDetails}` : ""}${identifiers ? ` — ${identifiers}` : ""}`;
+    }),
     "",
     `Total: ${total === null ? "Please confirm pricing" : formatPrice(total)}`,
     "",
@@ -72,8 +87,8 @@ export function CartDrawer() {
         ) : (
           <>
             <ul className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
-              {items.map(({ product, quantity }) => (
-                <li key={product.name} className="flex gap-4 border-b border-border/70 pb-4">
+              {items.map(({ product, quantity, key }) => (
+                <li key={key} className="flex gap-4 border-b border-border/70 pb-4">
                   <img
                     src={product.image}
                     alt={product.alt}
@@ -81,15 +96,22 @@ export function CartDrawer() {
                   />
                   <div className="min-w-0 flex-1">
                     <h3 className="truncate text-sm font-semibold">{product.name}</h3>
+                    {product.selectedVariant?.options ? (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {Object.entries(product.selectedVariant.options)
+                          .map(([name, value]) => `${name}: ${value}`)
+                          .join(", ")}
+                      </p>
+                    ) : null}
                     <p className="mt-1 text-sm text-muted-foreground">
-                      {product.price === undefined
+                      {getProductDisplayPrice(product) === undefined
                         ? "Price on request"
-                        : formatPrice(product.price)}
+                        : formatPrice(getProductDisplayPrice(product)!)}
                     </p>
                     <div className="mt-3 flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => setQuantity(product.name, quantity - 1)}
+                        onClick={() => setQuantity(key, quantity - 1)}
                         aria-label={`Decrease ${product.name} quantity`}
                         className="grid h-8 w-8 place-items-center rounded-full border border-border transition-colors hover:border-primary/50"
                       >
@@ -103,7 +125,7 @@ export function CartDrawer() {
                       </span>
                       <button
                         type="button"
-                        onClick={() => setQuantity(product.name, quantity + 1)}
+                        onClick={() => setQuantity(key, quantity + 1)}
                         aria-label={`Increase ${product.name} quantity`}
                         className="grid h-8 w-8 place-items-center rounded-full border border-border transition-colors hover:border-primary/50"
                       >
@@ -112,7 +134,7 @@ export function CartDrawer() {
                       <button
                         type="button"
                         onClick={() => {
-                          removeItem(product.name);
+                          removeItem(key);
                           toast.success("Item removed from cart");
                         }}
                         aria-label={`Remove ${product.name}`}

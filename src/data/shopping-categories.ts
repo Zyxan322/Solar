@@ -168,8 +168,17 @@ export function isAvailablePricedProduct(product: Product) {
 }
 
 export function isActiveDealProduct(product: Product) {
+  const hasVariantDeal =
+    product.hasVariants === true &&
+    (product.variants ?? []).some(
+      (variant) =>
+        variant.stock > 0 &&
+        variant.dealPrice !== undefined &&
+        getDealPricing({ isDeal: true, price: variant.price, dealPrice: variant.dealPrice }) !==
+          null,
+    );
   return (
-    getDealPricing(product) !== null &&
+    (getDealPricing(product) !== null || hasVariantDeal) &&
     typeof product.stock === "number" &&
     Number.isFinite(product.stock) &&
     product.stock > 0 &&

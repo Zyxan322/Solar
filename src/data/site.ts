@@ -137,8 +137,10 @@ import {
   productRecords,
   type ProductRecord,
 } from "./catalog";
+import type { ProductOptionGroup, ProductVariant } from "./product-variants";
 
 export { brands, getProductCategoryLabel, productCategories, productRecords };
+export type { ProductOptionGroup, ProductVariant } from "./product-variants";
 
 export type Product = ProductRecord & {
   image: string;
@@ -154,6 +156,10 @@ export type Product = ProductRecord & {
   stock?: number;
   inStock?: boolean;
   availability?: string;
+  hasVariants?: boolean;
+  optionGroups?: ProductOptionGroup[];
+  variants?: ProductVariant[];
+  selectedVariant?: ProductVariant;
 };
 
 const normalizeProductText = (value: string) =>
@@ -444,9 +450,13 @@ export const products: Product[] = productRecords.map((product) => {
 export function withProductDefaults(product: Product): Product {
   const existing = products.find((entry) => entry.id === product.id);
   const categoryDefault = products.find((entry) => entry.categoryId === product.categoryId);
+  const stock = Number(product.stock);
+  const price = Number(product.price);
   return {
     ...existing,
     ...product,
+    ...(Number.isFinite(stock) ? { stock } : {}),
+    ...(Number.isFinite(price) ? { price } : {}),
     image: product.image || existing?.image || categoryDefault?.image || products[0]?.image || "",
     alt: product.alt || existing?.alt || `${product.name} product image`,
     ...(product.gallery?.length
@@ -459,10 +469,19 @@ export function withProductDefaults(product: Product): Product {
 
 export function getProductQuoteUrl(product: Product) {
   const brand = brands.find((entry) => entry.id === product.brandId)?.name;
+  const variant = product.selectedVariant;
   const details = [
     `Hello, I would like a quote for ${product.name}.`,
     brand ? `Brand: ${brand}` : null,
     product.model ? `Model: ${product.model}` : null,
+    product.sku ? `SKU: ${product.sku}` : null,
+    variant?.label ? `Variant: ${variant.label}` : null,
+    variant?.options && Object.keys(variant.options).length
+      ? `Selected options: ${Object.entries(variant.options)
+          .map(([name, value]) => `${name}: ${value}`)
+          .join(", ")}`
+      : null,
+    product.price !== undefined ? `Price: PKR ${product.dealPrice ?? product.price}` : null,
     `Product ID: ${product.id}`,
   ]
     .filter(Boolean)

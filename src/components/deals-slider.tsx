@@ -4,6 +4,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Product } from "@/data/site";
 import { ProductImage } from "./product-image";
 import { ProductPricing } from "./deal-pricing";
+import { getDealPricing } from "@/data/deals";
+import { applyProductVariant } from "@/data/product-variants";
 
 export function DealsSlider({ products }: { products: Product[] }) {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -24,8 +26,18 @@ export function DealsSlider({ products }: { products: Product[] }) {
 
   if (!products.length) return null;
 
-  const activeProduct = products[activeIndex] ?? products[0];
-  if (!activeProduct) return null;
+  const currentProduct = products[activeIndex] ?? products[0];
+  if (!currentProduct) return null;
+  const dealVariant = currentProduct.hasVariants
+    ? currentProduct.variants?.find(
+        (variant) =>
+          variant.stock > 0 &&
+          variant.dealPrice !== undefined &&
+          getDealPricing({ isDeal: true, price: variant.price, dealPrice: variant.dealPrice }) !==
+            null,
+      )
+    : undefined;
+  const activeProduct = applyProductVariant(currentProduct, dealVariant);
 
   const move = (offset: number) => {
     setActiveIndex((index) => (index + offset + products.length) % products.length);
