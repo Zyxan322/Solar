@@ -200,9 +200,7 @@ function ProductDetailsPage() {
                 (product.stock ?? 0) > 0 ? "text-emerald-700" : "text-rose-700"
               }`}
             >
-              {(product.stock ?? 0) > 0
-                ? `In stock${product.stock ? ` (${product.stock})` : ""}`
-                : "Out of stock"}
+              {(product.stock ?? 0) > 0 ? "In stock" : "Out of stock"}
             </p>
             <p className="mt-1 text-xs text-slate-500">
               Indicative pricing. Contact us to confirm current availability and final pricing.
