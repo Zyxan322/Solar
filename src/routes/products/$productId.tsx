@@ -195,15 +195,9 @@ function ProductDetailsPage() {
             <div className="mt-6">
               <ProductPricing product={product} prominent />
             </div>
-            <p
-              className={`mt-2 text-sm font-medium ${
-                (product.stock ?? 0) > 0 ? "text-emerald-700" : "text-rose-700"
-              }`}
-            >
-              {(product.stock ?? 0) > 0
-                ? `In stock${product.stock ? ` (${product.stock})` : ""}`
-                : "Out of stock"}
-            </p>
+            {(product.stock ?? 0) <= 0 ? (
+              <p className="mt-2 text-sm font-semibold text-red-600">Out of Stock</p>
+            ) : null}
             <p className="mt-1 text-xs text-slate-500">
               Indicative pricing. Contact us to confirm current availability and final pricing.
             </p>

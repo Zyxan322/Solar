@@ -28,7 +28,7 @@ export function ProductCard({ product, categoryLabel, onView, onAdd }: Props) {
           {categoryLabel ?? getProductCategoryLabel(product.categoryId)}
         </span>
         {(selectedProduct.stock ?? 0) <= 0 ? (
-          <span className="absolute top-3 right-3 rounded-full bg-rose-700 px-2.5 py-1 text-[10px] font-semibold text-white shadow-sm">
+          <span className="absolute top-3 right-3 rounded-full bg-red-600 px-2.5 py-1 text-[10px] font-semibold text-white shadow-sm">
             Out of Stock
           </span>
         ) : null}
@@ -56,15 +56,6 @@ export function ProductCard({ product, categoryLabel, onView, onAdd }: Props) {
                 : `SKU: ${selectedProduct.sku}`}
           </p>
         ) : null}
-        <p
-          className={`mt-1 text-[10px] font-medium ${
-            (selectedProduct.stock ?? 0) > 0 ? "text-emerald-700" : "text-rose-600"
-          }`}
-        >
-          {(selectedProduct.stock ?? 0) > 0
-            ? `In stock${selectedProduct.stock ? ` (${selectedProduct.stock})` : ""}`
-            : "Out of stock"}
-        </p>
         <p className="mt-2 line-clamp-2 min-h-10 text-xs leading-relaxed text-muted-foreground sm:text-sm">
           {selectedProduct.summary}
         </p>

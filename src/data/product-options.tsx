@@ -31,34 +31,38 @@ export function ProductOptionsPicker({
               );
               const available = matching.filter((variant) => Number(variant.stock) > 0);
               const isSelected = selectedVariant?.options?.[group.name] === value;
+              const isSelectedOutOfStock = isSelected && Number(selectedVariant?.stock ?? 0) <= 0;
               const colorHex = matching.find((variant) => variant.colorHex)?.colorHex;
               const isColor = group.type === "color";
               return (
                 <button
                   key={value}
                   type="button"
-                  disabled={!available.length}
                   aria-pressed={isSelected}
                   aria-label={isColor ? `${group.name}: ${value}` : undefined}
                   title={!available.length ? `${value} - out of stock` : value}
                   onClick={() => {
                     const selectedOptions = selectedVariant?.options ?? {};
-                    const preferred = available.find((variant) =>
+                    const preferred = matching.find((variant) =>
                       groups.every(
                         (candidate) =>
                           candidate.name === group.name ||
                           variant.options?.[candidate.name] === selectedOptions[candidate.name],
                       ),
                     );
-                    const next = preferred ?? available[0];
+                    const next = preferred ?? available[0] ?? matching[0];
                     if (next) onSelect(next);
                   }}
                   className={`${
                     compact ? "min-h-7 px-2 text-[10px]" : "min-h-9 px-3 text-xs"
-                  } inline-flex items-center justify-center rounded-full border font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+                  } inline-flex items-center justify-center rounded-full border font-medium transition-colors ${
                     isSelected
-                      ? "border-emerald-700 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-700/15"
-                      : "border-slate-300 bg-white text-slate-700 hover:border-emerald-700/60"
+                      ? isSelectedOutOfStock
+                        ? "border-red-600 bg-red-50 text-red-700 ring-1 ring-red-600/15"
+                        : "border-emerald-700 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-700/15"
+                      : available.length
+                        ? "border-slate-300 bg-white text-slate-700 hover:border-emerald-700/60"
+                        : "border-red-300 bg-red-50/50 text-red-700 hover:border-red-600"
                   } ${isColor && !compact ? "gap-2" : ""}`}
                 >
                   {isColor ? (

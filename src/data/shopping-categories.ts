@@ -60,7 +60,7 @@ export const shoppingCategories = [
     id: "accessories",
     label: "Accessories",
     href: "/categories/accessories",
-    description: "Browse in-stock accessories for solar and electrical installations.",
+    description: "Browse accessories for solar and electrical installations.",
     productCategoryIds: ["accessories"],
     brands: [],
   },

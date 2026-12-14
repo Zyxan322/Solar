@@ -294,11 +294,9 @@ export function ProductShowcase({
                         : `SKU: ${selectedDialogProduct.sku}`}
                   </p>
                 ) : null}
-                <p className="mt-1 text-xs font-medium text-emerald-700">
-                  {(selectedDialogProduct.stock ?? 0) > 0
-                    ? `In stock (${selectedDialogProduct.stock})`
-                    : "Out of stock"}
-                </p>
+                {(selectedDialogProduct.stock ?? 0) <= 0 ? (
+                  <p className="mt-1 text-xs font-semibold text-red-600">Out of Stock</p>
+                ) : null}
                 <div className="mt-5">
                   <ProductPricing product={selectedDialogProduct} prominent />
                 </div>

@@ -99,7 +99,7 @@ function ProductTile({
           {categoryLabel}
         </span>
         {(selectedProduct.stock ?? 0) <= 0 ? (
-          <span className="absolute right-3 top-3 rounded-full bg-rose-700 px-2.5 py-1 text-[10px] font-semibold text-white shadow-sm">
+          <span className="absolute right-3 top-3 rounded-full bg-red-600 px-2.5 py-1 text-[10px] font-semibold text-white shadow-sm">
             Out of Stock
           </span>
         ) : null}
@@ -136,15 +136,6 @@ function ProductTile({
           onSelect={selectVariant}
           compact
         />
-        <p
-          className={`mt-1 text-xs font-medium ${
-            (selectedProduct.stock ?? 0) > 0 ? "text-emerald-800" : "text-rose-700"
-          }`}
-        >
-          {(selectedProduct.stock ?? 0) > 0
-            ? `In stock (${selectedProduct.stock})`
-            : "Out of stock"}
-        </p>
         <div className="mt-auto grid grid-cols-1 gap-2 pt-4 min-[430px]:grid-cols-2">
           <Link
             to="/products/$productId"
@@ -485,9 +476,9 @@ export function ProductsPageContent({
         : getProductCategoryLabel(categoryId));
   const description =
     categoryId === "deals"
-      ? "Browse current offers on in-stock solar and electrical products."
+      ? "Browse current offers on solar and electrical products with available stock."
       : (shoppingCategory?.description ??
-        "Browse in-stock solar essentials for homes and businesses with current PKR prices.");
+        "Browse solar essentials for homes and businesses with current PKR prices.");
 
   return (
     <main className="min-h-screen bg-slate-50 pb-20 pt-28 text-slate-900 sm:pt-32">
