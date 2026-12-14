@@ -61,9 +61,7 @@ export function ProductCard({ product, categoryLabel, onView, onAdd }: Props) {
             (selectedProduct.stock ?? 0) > 0 ? "text-emerald-700" : "text-rose-600"
           }`}
         >
-          {(selectedProduct.stock ?? 0) > 0
-            ? `In stock${selectedProduct.stock ? ` (${selectedProduct.stock})` : ""}`
-            : "Out of stock"}
+          {(selectedProduct.stock ?? 0) > 0 ? "In stock" : "Out of stock"}
         </p>
         <p className="mt-2 line-clamp-2 min-h-10 text-xs leading-relaxed text-muted-foreground sm:text-sm">
           {selectedProduct.summary}

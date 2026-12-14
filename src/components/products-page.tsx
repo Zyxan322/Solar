@@ -141,9 +141,7 @@ function ProductTile({
             (selectedProduct.stock ?? 0) > 0 ? "text-emerald-800" : "text-rose-700"
           }`}
         >
-          {(selectedProduct.stock ?? 0) > 0
-            ? `In stock (${selectedProduct.stock})`
-            : "Out of stock"}
+          {(selectedProduct.stock ?? 0) > 0 ? "In stock" : "Out of stock"}
         </p>
         <div className="mt-auto grid grid-cols-1 gap-2 pt-4 min-[430px]:grid-cols-2">
           <Link
