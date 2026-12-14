@@ -156,7 +156,17 @@ function normalizeCategoryId(value: unknown) {
   }
   if (["solar-panel", "solarpanels"].includes(normalized)) return "solar-panels";
   if (["breaker", "circuit-breakers", "circuit-breaker"].includes(normalized)) return "breakers";
+  if (["protection", "electrical-protection"].includes(normalized)) return "breakers";
   return normalized || "solar-panels";
+}
+
+function normalizeTextList(value: unknown): string[] | undefined {
+  const values = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? value.split(/\r?\n/)
+      : undefined;
+  return values?.map((item) => String(item ?? "").trim()).filter(Boolean);
 }
 
 function normalizeOptionGroups(value: unknown): ProductOptionGroup[] {
@@ -192,6 +202,8 @@ function normalizeVariants(value: unknown): ProductVariant[] {
     );
     const dealPrice = parseStoredNumber(variant["dealPrice"]);
     const stock = parseStoredNumber(variant["stock"]) ?? 0;
+    const description = String(variant["description"] ?? "").trim();
+    const specifications = normalizeTextList(variant["specifications"] ?? variant["specs"]);
     return [
       {
         id: String(variant["id"] ?? `variant-${index + 1}`),
@@ -199,6 +211,8 @@ function normalizeVariants(value: unknown): ProductVariant[] {
         ...(variant["label"] ? { label: String(variant["label"]) } : {}),
         ...(variant["sku"] ? { sku: String(variant["sku"]) } : {}),
         ...(variant["model"] ? { model: String(variant["model"]) } : {}),
+        ...(description ? { description } : {}),
+        ...(specifications?.length ? { specifications } : {}),
         price,
         ...(dealPrice !== undefined ? { dealPrice } : {}),
         stock,
@@ -211,27 +225,33 @@ function normalizeVariants(value: unknown): ProductVariant[] {
 function normalizeAdminProduct(value: unknown): AdminProduct {
   const raw = recordOf(value);
   const variants = normalizeVariants(raw["variants"]);
-  const hasVariants = storedBoolean(raw["hasVariants"]) === true;
+  const hasVariants = storedBoolean(raw["hasVariants"] ?? raw["has_variants"]) === true;
   const defaultVariant = hasVariants
     ? (variants.find((variant) => variant.stock > 0) ?? variants[0])
     : undefined;
   const variantStock = hasVariants
     ? variants.reduce((total, variant) => total + Math.max(0, variant.stock), 0)
     : undefined;
-  const storedStock = parseStoredNumber(raw["stock"]);
-  const rawInStock = storedBoolean(raw["inStock"]);
+  const storedStock = parseStoredNumber(raw["stock"] ?? raw["quantity"]);
+  const rawInStock = storedBoolean(raw["inStock"] ?? raw["in_stock"]);
   const stock = variantStock ?? storedStock ?? (rawInStock === true ? 1 : 0);
   const normalizedStock = !hasVariants && rawInStock === false ? 0 : stock;
   const legacyPublished =
     storedBoolean(raw["isPublished"]) === true ||
+    storedBoolean(raw["is_published"]) === true ||
     storedBoolean(raw["published"]) === true ||
     storedBoolean(raw["isLive"]) === true ||
-    Boolean(raw["publishedAt"]);
+    storedBoolean(raw["is_live"]) === true ||
+    Boolean(raw["publishedAt"] ?? raw["published_at"]);
   const legacyUnpublished =
     storedBoolean(raw["isPublished"]) === false ||
+    storedBoolean(raw["is_published"]) === false ||
     storedBoolean(raw["published"]) === false ||
-    storedBoolean(raw["isLive"]) === false;
-  const rawStatus = String(raw["status"] ?? "")
+    storedBoolean(raw["isLive"]) === false ||
+    storedBoolean(raw["is_live"]) === false;
+  const rawStatus = String(
+    raw["status"] ?? raw["publicationStatus"] ?? raw["publication_status"] ?? "",
+  )
     .toLowerCase()
     .replace(/[\s_-]+/g, "");
   const status: AdminProduct["status"] =
@@ -269,7 +289,13 @@ function normalizeAdminProduct(value: unknown): AdminProduct {
     id: String(raw["id"] ?? randomUUID()),
     name: String(raw["name"] ?? raw["title"] ?? "Untitled product").trim(),
     ...(raw["nameAr"] ? { nameAr: String(raw["nameAr"]) } : {}),
-    categoryId: normalizeCategoryId(raw["categoryId"] || raw["categorySlug"] || raw["category"]),
+    categoryId: normalizeCategoryId(
+      raw["categoryId"] ||
+        raw["category_id"] ||
+        raw["categorySlug"] ||
+        raw["category_slug"] ||
+        raw["category"],
+    ),
     ...(raw["brandId"] ? { brandId: String(raw["brandId"]).trim().toLowerCase() } : {}),
     ...(defaultVariant?.model || raw["model"]
       ? { model: String(defaultVariant?.model ?? raw["model"]) }
@@ -467,6 +493,18 @@ export async function writeStore(store: Store) {
   }
   mkdirSync(dirname(STORE_FILE), { recursive: true });
   writeFileSync(STORE_FILE, JSON.stringify(store, null, 2), "utf8");
+}
+
+export async function normalizeAndPersistStore() {
+  if (sql) {
+    const stored = await dbRead();
+    const normalized = normalizeStore(stored ?? {});
+    await dbWrite(normalized);
+    return normalized;
+  }
+  const normalized = await readStore();
+  await writeStore(normalized);
+  return normalized;
 }
 
 export async function saveProduct(input: Partial<AdminProduct>, existingId?: string) {

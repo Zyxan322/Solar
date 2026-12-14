@@ -6,8 +6,10 @@ export const Route = createFileRoute("/api/products")({
     handlers: {
       GET: async () =>
         Response.json(
-          (await readStore()).products.filter((product) => product.status === "published"),
-          { headers: { "cache-control": "no-store" } },
+          (await readStore()).products.filter(
+            (product) => String(product.status).trim().toLowerCase() === "published",
+          ),
+          { headers: { "cache-control": "no-store, max-age=0, must-revalidate" } },
         ),
     },
   },
