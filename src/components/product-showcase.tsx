@@ -18,7 +18,7 @@ import {
   getProductFilterCategoryId,
   getProductsForFilterCategory,
   getVisibleProductCategories,
-  isAvailablePricedProduct,
+  isCatalogVisiblePricedProduct,
   isActiveDealProduct,
 } from "@/data/shopping-categories";
 
@@ -44,9 +44,12 @@ export function ProductShowcase({
   } = useProductVariant(selectedProduct ?? products[0]!);
   const publicCatalog = usePublicCatalog();
   const isGrid = layout === "grid";
-  const inStockProducts = catalogProducts.filter(isAvailablePricedProduct);
-  const visibleCategories = getVisibleProductCategories(inStockProducts, publicCatalog?.categories);
-  const availableProducts = inStockProducts.sort(
+  const catalogVisibleProducts = catalogProducts.filter(isCatalogVisiblePricedProduct);
+  const visibleCategories = getVisibleProductCategories(
+    catalogVisibleProducts,
+    publicCatalog?.categories,
+  );
+  const availableProducts = catalogVisibleProducts.sort(
     (a, b) =>
       getProductCategoryPriority(a, visibleCategories) -
         getProductCategoryPriority(b, visibleCategories) ||
@@ -109,7 +112,7 @@ export function ProductShowcase({
             className="[&_h2]:text-slate-900 [&_p]:text-slate-600 [&_span.inline-flex]:border-slate-200 [&_span.inline-flex]:bg-slate-50 [&_span.inline-flex]:text-emerald-700"
             eyebrow="Solar Product Showcase"
             title="Engineered for Better Energy"
-            subtitle="Every component we supply is selected for output, durability and serviceability in Pakistani conditions. Browse in-stock products with current PKR prices."
+            subtitle="Every component we supply is selected for output, durability and serviceability in Pakistani conditions. Browse products with current PKR prices."
           />
           {!isGrid ? (
             <div className="flex gap-2">
@@ -332,6 +335,7 @@ export function ProductShowcase({
                 </div>
                 <MagneticButton
                   type="button"
+                  disabled={(selectedDialogProduct.stock ?? 0) <= 0}
                   className="mt-7 w-full"
                   onClick={() => {
                     addItem(selectedDialogProduct, detailQuantity);
@@ -339,7 +343,7 @@ export function ProductShowcase({
                     setSelectedProduct(null);
                   }}
                 >
-                  Add to Cart
+                  {(selectedDialogProduct.stock ?? 0) > 0 ? "Add to Cart" : "Out of Stock"}
                 </MagneticButton>
               </div>
             </div>

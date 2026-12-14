@@ -27,6 +27,11 @@ export function ProductCard({ product, categoryLabel, onView, onAdd }: Props) {
         <span className="absolute top-3 left-3 rounded-full border border-border/70 bg-background/90 px-2.5 py-1 text-[9px] font-semibold tracking-[0.12em] text-muted-foreground uppercase backdrop-blur sm:text-[10px]">
           {categoryLabel ?? getProductCategoryLabel(product.categoryId)}
         </span>
+        {(selectedProduct.stock ?? 0) <= 0 ? (
+          <span className="absolute top-3 right-3 rounded-full bg-rose-700 px-2.5 py-1 text-[10px] font-semibold text-white shadow-sm">
+            Out of Stock
+          </span>
+        ) : null}
       </div>
       <div className="flex flex-1 flex-col p-3 sm:p-5">
         <h3 className="line-clamp-3 min-h-[3.75rem] font-display text-base leading-snug font-semibold sm:text-[17px]">
@@ -81,10 +86,11 @@ export function ProductCard({ product, categoryLabel, onView, onAdd }: Props) {
           </button>
           <button
             type="button"
+            disabled={(selectedProduct.stock ?? 0) <= 0}
             onClick={() => onAdd(selectedProduct)}
-            className="inline-flex min-h-10 flex-1 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold whitespace-nowrap text-primary-foreground transition-colors hover:bg-primary/90 min-[420px]:text-[11px] sm:px-3 sm:text-xs"
+            className="inline-flex min-h-10 flex-1 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold whitespace-nowrap text-primary-foreground transition-colors hover:bg-primary/90 min-[420px]:text-[11px] sm:px-3 sm:text-xs disabled:cursor-not-allowed disabled:opacity-45"
           >
-            Add to Cart
+            {(selectedProduct.stock ?? 0) > 0 ? "Add to Cart" : "Out of Stock"}
           </button>
         </div>
       </div>

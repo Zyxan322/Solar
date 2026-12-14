@@ -14,7 +14,7 @@ import {
   getProductFilterCategoryIdFromId,
   getProductsForFilterCategory,
   getVisibleProductCategories,
-  isAvailablePricedProduct,
+  isCatalogVisiblePricedProduct,
   isActiveDealProduct,
   shoppingCategories,
 } from "@/data/shopping-categories";
@@ -98,6 +98,11 @@ function ProductTile({
         <span className="absolute left-3 top-3 rounded-full border border-slate-200 bg-white/95 px-2.5 py-1 text-[10px] font-semibold text-slate-600 shadow-sm">
           {categoryLabel}
         </span>
+        {(selectedProduct.stock ?? 0) <= 0 ? (
+          <span className="absolute right-3 top-3 rounded-full bg-rose-700 px-2.5 py-1 text-[10px] font-semibold text-white shadow-sm">
+            Out of Stock
+          </span>
+        ) : null}
       </Link>
       <div className="flex flex-1 flex-col p-3.5 sm:p-5">
         <p className="min-h-4 text-[11px] font-semibold tracking-wide text-emerald-800">
@@ -131,8 +136,14 @@ function ProductTile({
           onSelect={selectVariant}
           compact
         />
-        <p className="mt-1 text-xs font-medium text-emerald-800">
-          In stock{selectedProduct.stock ? ` (${selectedProduct.stock})` : ""}
+        <p
+          className={`mt-1 text-xs font-medium ${
+            (selectedProduct.stock ?? 0) > 0 ? "text-emerald-800" : "text-rose-700"
+          }`}
+        >
+          {(selectedProduct.stock ?? 0) > 0
+            ? `In stock (${selectedProduct.stock})`
+            : "Out of stock"}
         </p>
         <div className="mt-auto grid grid-cols-1 gap-2 pt-4 min-[430px]:grid-cols-2">
           <Link
@@ -144,10 +155,11 @@ function ProductTile({
           </Link>
           <button
             type="button"
+            disabled={(selectedProduct.stock ?? 0) <= 0}
             onClick={() => onAdd(selectedProduct)}
-            className="inline-flex min-h-10 items-center justify-center rounded-full bg-emerald-800 px-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+            className="inline-flex min-h-10 items-center justify-center rounded-full bg-emerald-800 px-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:opacity-45"
           >
-            Add to cart
+            {(selectedProduct.stock ?? 0) > 0 ? "Add to cart" : "Out of stock"}
           </button>
         </div>
       </div>
@@ -337,7 +349,7 @@ export function ProductsPageContent({
   }, []);
 
   const availableProducts = useMemo(
-    () => liveProducts.filter(isAvailablePricedProduct),
+    () => liveProducts.filter(isCatalogVisiblePricedProduct),
     [liveProducts],
   );
   const visibleCategories = useMemo(
