@@ -109,6 +109,16 @@ function getProductWatts(name: string) {
   return name.match(/\b(\d+(?:\.\d+)?)\s*(?:w|watts?)\b/i)?.[1] ?? "";
 }
 
+function getPanelType(product: Product, category: string) {
+  const details = [product.name, product.summary, ...product.specs, category].join(" ");
+  if (/\bbifacial\b/i.test(details)) return "Bifacial";
+  if (/\bn[\s-]?type\b/i.test(details)) return "N-Type";
+  if (/\b3rd\s*gen\b|\bthird\s*gen\b|\btopcon\b|\bmono(?:crystalline)?\b/i.test(details)) {
+    return "3rd Gen / TOPCon / Mono";
+  }
+  return "General";
+}
+
 function getVariantCombinations(groups: ProductOptionGroup[]) {
   return groups.reduce<Record<string, string>[]>(
     (combinations, group) =>
@@ -143,6 +153,10 @@ export function AdminApp() {
   const [active, setActive] = useState("dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [editor, setEditor] = useState<Partial<Product> | null>(null);
+  const [bulkWattageOpen, setBulkWattageOpen] = useState(false);
+  const [bulkWattageSearch, setBulkWattageSearch] = useState("");
+  const [bulkRates, setBulkRates] = useState<Record<string, string>>({});
+  const [savingBulkRates, setSavingBulkRates] = useState(false);
   const [pricingMode, setPricingMode] = useState<"manual" | "perWatt">("manual");
   const [watts, setWatts] = useState("");
   const [ratePerWatt, setRatePerWatt] = useState("");
@@ -169,11 +183,21 @@ export function AdminApp() {
     () => (selectedImage ? URL.createObjectURL(selectedImage) : null),
     [selectedImage],
   );
+  const isModalOpen = Boolean(editor) || bulkWattageOpen;
 
   useEffect(() => {
     if (!imagePreview) return;
     return () => URL.revokeObjectURL(imagePreview);
   }, [imagePreview]);
+
+  useEffect(() => {
+    if (!isModalOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isModalOpen]);
 
   const openProductEditor = (product: Partial<Product>) => {
     setSelectedImage(null);
@@ -634,6 +658,126 @@ export function AdminApp() {
     () => products.filter((product) => product.name.toLowerCase().includes(search.toLowerCase())),
     [products, search],
   );
+  const wattageGroups = useMemo(() => {
+    const groups = new Map<
+      string,
+      { key: string; brand: string; panelType: string; watts: number; products: Product[] }
+    >();
+    for (const product of products) {
+      const brand = brands.find((entry) => entry.id === product.brandId)?.name || "Unbranded";
+      const category =
+        categories.find((entry) => entry.id === product.categoryId)?.label || product.categoryId;
+      const panelType = getPanelType(product, category);
+      const watts = Number(
+        getProductWatts(
+          [product.name, product.summary, ...product.specs].filter(Boolean).join(" "),
+        ),
+      );
+      if (!Number.isFinite(watts) || watts <= 0) continue;
+      const key = JSON.stringify([brand, panelType, watts]);
+      const group = groups.get(key);
+      if (group) {
+        group.products.push(product);
+      } else {
+        groups.set(key, { key, brand, panelType, watts, products: [product] });
+      }
+    }
+    return [...groups.values()].sort(
+      (left, right) =>
+        left.brand.localeCompare(right.brand) ||
+        left.panelType.localeCompare(right.panelType) ||
+        left.watts - right.watts,
+    );
+  }, [products, brands, categories]);
+  const productsNeedingWattage = useMemo(
+    () =>
+      products.filter(
+        (product) =>
+          !Number(
+            getProductWatts(
+              [product.name, product.summary, ...product.specs].filter(Boolean).join(" "),
+            ),
+          ),
+      ),
+    [products],
+  );
+  const filteredWattageGroups = useMemo(() => {
+    const query = bulkWattageSearch.trim().toLowerCase();
+    return wattageGroups.filter((group) =>
+      `${group.brand} ${group.panelType} ${group.watts}`.toLowerCase().includes(query),
+    );
+  }, [wattageGroups, bulkWattageSearch]);
+  const filteredNeedsWattage = useMemo(() => {
+    const query = bulkWattageSearch.trim().toLowerCase();
+    return productsNeedingWattage.filter((product) => {
+      const brand = brands.find((entry) => entry.id === product.brandId)?.name || "Unbranded";
+      const category =
+        categories.find((entry) => entry.id === product.categoryId)?.label || product.categoryId;
+      return `${brand} ${getPanelType(product, category)} ${product.name}`
+        .toLowerCase()
+        .includes(query);
+    });
+  }, [productsNeedingWattage, brands, categories, bulkWattageSearch]);
+
+  const saveBulkWattageRates = async () => {
+    const updates = wattageGroups.flatMap((group) => {
+      const rateText = bulkRates[group.key]?.trim();
+      if (!rateText) return [];
+      const rate = Number(rateText);
+      const price = Math.round(group.watts * rate);
+      if (!Number.isFinite(rate) || rate < 0 || !Number.isFinite(price)) {
+        return [{ group, price: NaN }];
+      }
+      return [{ group, price }];
+    });
+    if (!updates.length) {
+      toast.error("Enter a rate per watt for at least one group.");
+      return;
+    }
+    if (updates.some((update) => !Number.isFinite(update.price))) {
+      toast.error("Enter valid non-negative rates per watt.");
+      return;
+    }
+    setSavingBulkRates(true);
+    let updatedProducts = 0;
+    const errors: string[] = [];
+    try {
+      for (const { group, price } of updates) {
+        try {
+          const response = await fetch("/api/admin/products", {
+            method: "PATCH",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              ids: group.products.map((product) => product.id),
+              changes: { price },
+            }),
+          });
+          if (!response.ok) {
+            const result = (await response.json()) as { error?: string };
+            throw new Error(result.error || "Unable to update product prices");
+          }
+          const groupProductIds = new Set(group.products.map((product) => product.id));
+          setProducts((current) =>
+            current.map((product) =>
+              groupProductIds.has(product.id) ? { ...product, price } : product,
+            ),
+          );
+          updatedProducts += group.products.length;
+        } catch (error) {
+          errors.push(error instanceof Error ? error.message : "Unable to update product prices");
+        }
+      }
+      if (errors.length) {
+        toast.error(`${updatedProducts} products updated; ${errors.length} groups failed.`);
+      } else {
+        toast.success(`Updated prices for ${updatedProducts} products.`);
+        setBulkWattageOpen(false);
+      }
+    } finally {
+      setSavingBulkRates(false);
+    }
+  };
+
   const published = products.filter((product) => product.status === "published").length;
   const drafts = products.length - published;
   const outOfStock = products.filter((product) => product.stock <= 0).length;
@@ -969,16 +1113,27 @@ export function AdminApp() {
                   </div>
                 ) : null}
                 {active === "products" ? (
-                  <button
-                    onClick={syncPublishedProducts}
-                    disabled={syncingProducts}
-                    className="h-10 rounded-lg border px-3 text-xs font-semibold disabled:opacity-50"
-                  >
-                    <RefreshCw
-                      className={`mr-2 inline h-4 w-4 ${syncingProducts ? "animate-spin" : ""}`}
-                    />
-                    {syncingProducts ? "Syncing..." : "Sync published"}
-                  </button>
+                  <>
+                    <button
+                      onClick={() => {
+                        setBulkWattageSearch("");
+                        setBulkWattageOpen(true);
+                      }}
+                      className="h-10 rounded-lg border px-3 text-xs font-semibold"
+                    >
+                      Bulk Wattage Rates
+                    </button>
+                    <button
+                      onClick={syncPublishedProducts}
+                      disabled={syncingProducts}
+                      className="h-10 rounded-lg border px-3 text-xs font-semibold disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`mr-2 inline h-4 w-4 ${syncingProducts ? "animate-spin" : ""}`}
+                      />
+                      {syncingProducts ? "Syncing..." : "Sync published"}
+                    </button>
+                  </>
                 ) : null}
                 <button
                   onClick={exportCsv}
@@ -1654,11 +1809,141 @@ export function AdminApp() {
         </main>
       </div>
 
+      {bulkWattageOpen ? (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/45 p-3 sm:p-6">
+          <section className="max-h-[90vh] w-full max-w-4xl overflow-y-auto overscroll-contain rounded-2xl bg-white shadow-2xl">
+            <div className="sticky top-0 z-10 flex items-center gap-3 border-b bg-white px-5 py-4">
+              <div>
+                <h2 className="font-semibold">Bulk Wattage Rates</h2>
+                <p className="text-sm text-slate-500">
+                  Set a rate per watt for each product group.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBulkWattageOpen(false)}
+                aria-label="Close bulk wattage rates"
+                className="ml-auto grid h-9 w-9 place-items-center rounded-lg border"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-6 p-5">
+              <div className="flex h-10 items-center gap-2 rounded-lg border px-3">
+                <Search className="h-4 w-4 text-slate-400" />
+                <input
+                  value={bulkWattageSearch}
+                  onChange={(event) => setBulkWattageSearch(event.target.value)}
+                  placeholder="Filter by brand, panel type, or wattage"
+                  className="min-w-0 flex-1 text-sm outline-none"
+                />
+              </div>
+              <section>
+                <h3 className="mb-3 font-semibold">Product groups</h3>
+                {filteredWattageGroups.length ? (
+                  <div className="overflow-x-auto rounded-xl border">
+                    <table className="w-full min-w-[640px] text-left text-sm">
+                      <thead className="bg-slate-50 text-xs text-slate-500">
+                        <tr>
+                          <th className="px-4 py-3">Brand</th>
+                          <th className="px-4 py-3">Panel type</th>
+                          <th className="px-4 py-3">Wattage</th>
+                          <th className="px-4 py-3">Products</th>
+                          <th className="px-4 py-3">Rate per Watt (PKR)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y">
+                        {filteredWattageGroups.map((group) => (
+                          <tr key={group.key}>
+                            <td className="px-4 py-3">{group.brand}</td>
+                            <td className="px-4 py-3">{group.panelType}</td>
+                            <td className="px-4 py-3">{group.watts} W</td>
+                            <td className="px-4 py-3">{group.products.length}</td>
+                            <td className="px-4 py-3">
+                              <input
+                                type="number"
+                                min="0"
+                                step="any"
+                                value={bulkRates[group.key] || ""}
+                                onChange={(event) =>
+                                  setBulkRates((current) => ({
+                                    ...current,
+                                    [group.key]: event.target.value,
+                                  }))
+                                }
+                                aria-label={`Rate per watt for ${group.brand}, ${group.panelType}, ${group.watts} watts`}
+                                className="h-9 w-36 rounded-lg border px-2"
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="rounded-xl border border-dashed p-4 text-sm text-slate-500">
+                    No matching product groups.
+                  </p>
+                )}
+              </section>
+              <section>
+                <h3 className="mb-3 font-semibold">
+                  Needs Wattage{" "}
+                  <span className="text-sm font-normal text-slate-500">
+                    ({filteredNeedsWattage.length})
+                  </span>
+                </h3>
+                {filteredNeedsWattage.length ? (
+                  <ul className="divide-y rounded-xl border">
+                    {filteredNeedsWattage.map((product) => (
+                      <li key={product.id} className="px-4 py-3">
+                        <p className="text-sm font-medium">{product.name}</p>
+                        <p className="text-xs text-slate-500">
+                          {brands.find((brand) => brand.id === product.brandId)?.name ||
+                            "Unbranded"}{" "}
+                          ·{" "}
+                          {getPanelType(
+                            product,
+                            categories.find((category) => category.id === product.categoryId)
+                              ?.label || product.categoryId,
+                          )}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="rounded-xl border border-dashed p-4 text-sm text-slate-500">
+                    No products need wattage detection.
+                  </p>
+                )}
+              </section>
+            </div>
+            <div className="sticky bottom-0 flex justify-end gap-3 border-t bg-white px-5 py-4">
+              <button
+                type="button"
+                onClick={() => setBulkWattageOpen(false)}
+                className="h-11 rounded-lg border px-4 text-sm font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={saveBulkWattageRates}
+                disabled={savingBulkRates}
+                className="h-11 rounded-lg bg-emerald-700 px-5 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {savingBulkRates ? "Updating..." : "Update prices"}
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
+
       {editor ? (
-        <div className="fixed inset-0 z-[70] flex justify-end bg-slate-950/45">
+        <div className="fixed inset-0 z-[70] flex items-center justify-end bg-slate-950/45 p-3 sm:p-6">
           <form
             onSubmit={saveProduct}
-            className="h-full w-full max-w-2xl overflow-y-auto bg-white shadow-2xl"
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto overscroll-contain bg-white shadow-2xl"
           >
             <div className="sticky top-0 z-10 flex h-16 items-center border-b bg-white px-5">
               <div>
