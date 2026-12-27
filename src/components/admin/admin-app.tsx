@@ -1810,11 +1810,19 @@ export function AdminApp() {
       </div>
 
       {bulkWattageOpen ? (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/45 p-3 sm:p-6">
-          <section className="max-h-[90vh] w-full max-w-4xl overflow-y-auto overscroll-contain rounded-2xl bg-white shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 z-0 bg-slate-950/45" />
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="bulk-wattage-title"
+            className="relative z-10 max-h-[90vh] w-full max-w-4xl overflow-y-auto overscroll-contain rounded-2xl bg-white shadow-2xl"
+          >
             <div className="sticky top-0 z-10 flex items-center gap-3 border-b bg-white px-5 py-4">
               <div>
-                <h2 className="font-semibold">Bulk Wattage Rates</h2>
+                <h2 id="bulk-wattage-title" className="font-semibold">
+                  Bulk Wattage Rates
+                </h2>
                 <p className="text-sm text-slate-500">
                   Set a rate per watt for each product group.
                 </p>
