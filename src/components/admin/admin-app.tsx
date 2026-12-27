@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import {
   BarChart3,
   Boxes,
@@ -192,10 +193,13 @@ export function AdminApp() {
 
   useEffect(() => {
     if (!isModalOpen) return;
-    const previousOverflow = document.body.style.overflow;
+    const previousDocumentOverflow = document.documentElement.style.overflow;
+    const previousBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = "hidden";
     document.body.style.overflow = "hidden";
     return () => {
-      document.body.style.overflow = previousOverflow;
+      document.documentElement.style.overflow = previousDocumentOverflow;
+      document.body.style.overflow = previousBodyOverflow;
     };
   }, [isModalOpen]);
 
@@ -1809,14 +1813,16 @@ export function AdminApp() {
         </main>
       </div>
 
-      {bulkWattageOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      {
+        // prettier-ignore
+        bulkWattageOpen ? createPortal(
+        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
           <div className="absolute inset-0 z-0 bg-slate-950/45" />
           <section
             role="dialog"
             aria-modal="true"
             aria-labelledby="bulk-wattage-title"
-            className="relative z-10 max-h-[90vh] w-full max-w-4xl overflow-y-auto overscroll-contain rounded-2xl bg-white shadow-2xl"
+            className="relative z-10 flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
           >
             <div className="sticky top-0 z-10 flex items-center gap-3 border-b bg-white px-5 py-4">
               <div>
@@ -1836,7 +1842,7 @@ export function AdminApp() {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-6 p-5">
+            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-5">
               <div className="flex h-10 items-center gap-2 rounded-lg border px-3">
                 <Search className="h-4 w-4 text-slate-400" />
                 <input
@@ -1944,14 +1950,19 @@ export function AdminApp() {
               </button>
             </div>
           </section>
-        </div>
-      ) : null}
+        </div>,
+        document.body,
+      ) : null
+      }
 
-      {editor ? (
-        <div className="fixed inset-0 z-[70] flex items-center justify-end bg-slate-950/45 p-3 sm:p-6">
+      {
+        // prettier-ignore
+        editor ? createPortal(
+        <>
+          <div className="fixed inset-0 z-[119] bg-slate-950/45" />
           <form
             onSubmit={saveProduct}
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto overscroll-contain bg-white shadow-2xl"
+            className="fixed inset-y-0 right-0 z-[120] h-dvh w-full max-w-2xl overflow-y-auto overscroll-contain bg-white shadow-2xl"
           >
             <div className="sticky top-0 z-10 flex h-16 items-center border-b bg-white px-5">
               <div>
@@ -2026,7 +2037,8 @@ export function AdminApp() {
                       alt={editor.alt || editor.name || "Product image preview"}
                       className="mt-3 h-36 w-36 rounded-lg border bg-slate-50 object-contain p-2"
                     />
-                  ) : null}
+                    ) : null
+                  }
                 </div>
                 <label className="text-sm font-medium">
                   Brand
@@ -2863,8 +2875,10 @@ export function AdminApp() {
               </button>
             </div>
           </form>
-        </div>
-      ) : null}
+        </>,
+        document.body,
+      ) : null
+      }
     </div>
   );
 }
