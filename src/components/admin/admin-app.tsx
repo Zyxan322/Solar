@@ -105,6 +105,10 @@ const emptyProduct: Partial<Product> = {
 
 const quickOptionNames = ["Wattage", "Rating", "Capacity", "Poles", "Color", "Phase"];
 
+function getProductWatts(name: string) {
+  return name.match(/\b(\d+(?:\.\d+)?)\s*(?:w|watts?)\b/i)?.[1] ?? "";
+}
+
 function getVariantCombinations(groups: ProductOptionGroup[]) {
   return groups.reduce<Record<string, string>[]>(
     (combinations, group) =>
@@ -139,6 +143,10 @@ export function AdminApp() {
   const [active, setActive] = useState("dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [editor, setEditor] = useState<Partial<Product> | null>(null);
+  const [pricingMode, setPricingMode] = useState<"manual" | "perWatt">("manual");
+  const [watts, setWatts] = useState("");
+  const [ratePerWatt, setRatePerWatt] = useState("");
+  const [customWatts, setCustomWatts] = useState(false);
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [savingProduct, setSavingProduct] = useState(false);
   const [syncingProducts, setSyncingProducts] = useState(false);
@@ -169,6 +177,10 @@ export function AdminApp() {
 
   const openProductEditor = (product: Partial<Product>) => {
     setSelectedImage(null);
+    setPricingMode("manual");
+    setWatts(getProductWatts(product.name || ""));
+    setRatePerWatt("");
+    setCustomWatts(false);
     setEditor(product);
   };
 
@@ -403,16 +415,33 @@ export function AdminApp() {
   const saveProduct = async (event: FormEvent) => {
     event.preventDefault();
     if (!editor) return;
-    if (editor.hasVariants) {
-      const groups = (editor.optionGroups ?? []).filter(
+    const wattsValue = Number(watts);
+    const rateValue = Number(ratePerWatt);
+    const calculatedPrice = Math.round(wattsValue * rateValue);
+    if (pricingMode === "perWatt") {
+      if (
+        !Number.isFinite(wattsValue) ||
+        wattsValue <= 0 ||
+        !Number.isFinite(rateValue) ||
+        rateValue < 0 ||
+        !Number.isFinite(calculatedPrice)
+      ) {
+        toast.error("Enter valid watts and a non-negative rate per watt before saving.");
+        return;
+      }
+    }
+    const productToSave =
+      pricingMode === "perWatt" ? { ...editor, price: calculatedPrice } : editor;
+    if (productToSave.hasVariants) {
+      const groups = (productToSave.optionGroups ?? []).filter(
         (group) => group.name.trim() && group.values.some((value) => value.trim()),
       );
-      if (!groups.length || !editor.variants?.length) {
+      if (!groups.length || !productToSave.variants?.length) {
         toast.error("Add an option group and generate at least one variant before saving.");
         return;
       }
     }
-    if (editor.isDeal && !getDealPricing(editor)) {
+    if (productToSave.isDeal && !getDealPricing(productToSave)) {
       toast.error("Enter a deal price lower than the regular price before saving.");
       return;
     }
@@ -439,7 +468,7 @@ export function AdminApp() {
         {
           method: existing ? "PUT" : "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ ...editor, image: productImage || "" }),
+          body: JSON.stringify({ ...productToSave, image: productImage || "" }),
         },
       );
       if (!response.ok) {
@@ -1653,9 +1682,11 @@ export function AdminApp() {
                   <input
                     required
                     value={editor.name || ""}
-                    onChange={(event) =>
-                      setEditor({ ...editor, name: event.target.value, alt: event.target.value })
-                    }
+                    onChange={(event) => {
+                      const name = event.target.value;
+                      setEditor({ ...editor, name, alt: name });
+                      if (!customWatts) setWatts(getProductWatts(name));
+                    }}
                     className="mt-2 h-11 w-full rounded-lg border px-3"
                   />
                 </label>
@@ -1767,22 +1798,101 @@ export function AdminApp() {
               <section className="grid gap-4 border-t pt-6 sm:grid-cols-3">
                 <h3 className="sm:col-span-3 font-semibold">Pricing & inventory</h3>
                 {!editor.hasVariants ? (
-                  <label className="text-sm font-medium">
-                    Regular price
-                    <input
-                      type="number"
-                      value={editor.price ?? ""}
-                      onChange={(event) => {
-                        if (event.target.value === "") {
-                          const { price: _price, ...productWithoutPrice } = editor;
-                          setEditor(productWithoutPrice);
-                        } else {
-                          setEditor({ ...editor, price: Number(event.target.value) });
-                        }
-                      }}
-                      className="mt-2 h-11 w-full rounded-lg border px-3"
-                    />
-                  </label>
+                  <>
+                    <fieldset className="sm:col-span-3">
+                      <legend className="text-sm font-medium">Pricing method</legend>
+                      <div className="mt-2 flex flex-wrap gap-4">
+                        <label className="flex items-center gap-2 text-sm">
+                          <input
+                            type="radio"
+                            name="pricingMode"
+                            checked={pricingMode === "manual"}
+                            onChange={() => setPricingMode("manual")}
+                          />
+                          Manual Price
+                        </label>
+                        <label className="flex items-center gap-2 text-sm">
+                          <input
+                            type="radio"
+                            name="pricingMode"
+                            checked={pricingMode === "perWatt"}
+                            onChange={() => setPricingMode("perWatt")}
+                          />
+                          Per Watt Pricing
+                        </label>
+                      </div>
+                    </fieldset>
+                    {pricingMode === "manual" ? (
+                      <label className="text-sm font-medium">
+                        Regular price
+                        <input
+                          type="number"
+                          value={editor.price ?? ""}
+                          onChange={(event) => {
+                            if (event.target.value === "") {
+                              const { price: _price, ...productWithoutPrice } = editor;
+                              setEditor(productWithoutPrice);
+                            } else {
+                              setEditor({ ...editor, price: Number(event.target.value) });
+                            }
+                          }}
+                          className="mt-2 h-11 w-full rounded-lg border px-3"
+                        />
+                      </label>
+                    ) : (
+                      <>
+                        <label className="text-sm font-medium">
+                          Watts
+                          <input
+                            type="number"
+                            min="1"
+                            step="any"
+                            required
+                            value={watts}
+                            onChange={(event) => {
+                              setWatts(event.target.value);
+                              setCustomWatts(true);
+                            }}
+                            className="mt-2 h-11 w-full rounded-lg border px-3"
+                          />
+                        </label>
+                        <label className="text-sm font-medium">
+                          Rate per watt (PKR)
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            required
+                            value={ratePerWatt}
+                            onChange={(event) => setRatePerWatt(event.target.value)}
+                            className="mt-2 h-11 w-full rounded-lg border px-3"
+                          />
+                        </label>
+                        <div className="sm:col-span-3 flex flex-wrap items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setWatts(getProductWatts(editor.name || ""));
+                              setCustomWatts(false);
+                            }}
+                            className="rounded-lg border px-3 py-2 text-sm font-medium"
+                          >
+                            Reset watts to auto-detected
+                          </button>
+                          <p className="text-sm text-slate-600">
+                            Calculated price: PKR{" "}
+                            {watts &&
+                            ratePerWatt &&
+                            Number.isFinite(Number(watts) * Number(ratePerWatt))
+                              ? Math.round(Number(watts) * Number(ratePerWatt)).toLocaleString(
+                                  "en-PK",
+                                )
+                              : "—"}
+                          </p>
+                        </div>
+                      </>
+                    )}
+                  </>
                 ) : null}
                 {!editor.hasVariants ? (
                   <label className="flex items-center gap-2 text-sm font-semibold">
